@@ -1,7 +1,10 @@
 import "server-only";
 
+import QRCode from "qrcode";
+
 import { ativo, type Valores } from "@/lib/config";
 import { variantes } from "@/lib/telefone";
+import { enderecosWebhook } from "@/lib/webhooks";
 
 /**
  * Uma interface para todos os provedores de WhatsApp. O resto do sistema só
@@ -131,6 +134,91 @@ function evolution(v: Valores): ClienteWhatsapp {
   };
 }
 
+// ------------------------------------------------------------------ Evolution Go
+
+/**
+ * Evolution Go (github.com/evolution-foundation/evolution-go): outra API que a
+ * Evolution v2. A instância é achada pelo token no header `apikey` (não vai no
+ * caminho), as respostas vêm em `{ data }` e o webhook é o evento "Message" do
+ * whatsmeow. Ao conectar, o Garimpo aponta o webhook da instância para ele.
+ */
+type EvoGoMsg = { data?: { Info?: { ID?: string } } };
+
+function evolutionGo(v: Valores): ClienteWhatsapp {
+  const base = sem(String(v.url || ""));
+  const h = { "content-type": "application/json", apikey: String(v.token || "") };
+  const situ = (estado: Estado, qr: string | null = null, numero: string | null = null): Situacao => ({ provedor: "evolution_go", estado, qr, numero });
+  const idDe = (r: EvoGoMsg, oque: string) => {
+    const id = r.data?.Info?.ID;
+    if (!id) throw new Error(`A Evolution Go não devolveu o id ${oque}`);
+    return { id, em: new Date() };
+  };
+  return {
+    id: "evolution_go",
+    async situacao() {
+      try {
+        const r = await http<{ data?: { Connected?: boolean; LoggedIn?: boolean } }>(`${base}/instance/status`, { headers: h, timeoutMs: 6000 });
+        const { Connected: on, LoggedIn: logado } = r.data ?? {};
+        // Ligado sem login = cliente no ar esperando a leitura do QR.
+        return situ(logado ? (on ? "conectado" : "reconectando") : on ? "aguardando_qr" : "desconectado");
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        return fora("evolution_go", / 401: /.test(msg) ? "A Evolution Go recusou o token: use o token da instância (não a GLOBAL_API_KEY)." : msg);
+      }
+    },
+    async conectar() {
+      // Sobe o cliente da instância e cadastra o webhook do Garimpo (só o evento de mensagem).
+      const webhookUrl = (await enderecosWebhook()).evolution_go?.[0] ?? "";
+      await http(`${base}/instance/connect`, { method: "POST", headers: h, body: JSON.stringify({ webhookUrl, subscribe: ["MESSAGE"] }) });
+      let r: { data?: { qrcode?: string; code?: string } };
+      try {
+        r = await http(`${base}/instance/qr`, { headers: h, timeoutMs: 20_000 });
+      } catch (e) {
+        if (/already logged in/i.test(e instanceof Error ? e.message : "")) return situ("conectado");
+        throw e;
+      }
+      const { qrcode, code } = r.data ?? {};
+      const qr = qrcode?.startsWith("data:") ? qrcode : code ? await QRCode.toDataURL(code, { margin: 1, width: 320 }) : null;
+      return situ(qr ? "aguardando_qr" : "desconectado", qr);
+    },
+    async desconectar() {
+      await http(`${base}/instance/logout`, { method: "DELETE", headers: h }).catch(() => null);
+      return situ("desconectado");
+    },
+    async verificar(numero) {
+      const vs = variantes(numero);
+      if (!vs.length) return null;
+      const r = await http<{ data?: { Users?: { Query?: string; IsInWhatsapp?: boolean; JID?: string; RemoteJID?: string }[] } }>(`${base}/user/check`, {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ number: vs }),
+        timeoutMs: 30_000,
+      });
+      const achado = (r.data?.Users ?? []).find((u) => u.IsInWhatsapp);
+      return achado ? (achado.JID || achado.RemoteJID || null) : null;
+    },
+    async enviar(destino, texto) {
+      const r = await http<EvoGoMsg>(`${base}/send/text`, {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ number: destino, text: texto, delay: Math.min(8000, 1500 + texto.length * 35) }),
+        timeoutMs: 45_000,
+      });
+      return idDe(r, "da mensagem");
+    },
+    async enviarAudio(destino, audio) {
+      // type "audio" vira nota de voz (PTT); a Evolution Go converte para ogg/opus.
+      const r = await http<EvoGoMsg>(`${base}/send/media`, {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ number: destino, type: "audio", url: audio.toString("base64"), delay: 3000 }),
+        timeoutMs: 90_000,
+      });
+      return idDe(r, "do áudio");
+    },
+  };
+}
+
 // ------------------------------------------------------------------ Meta (Cloud API)
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -234,7 +322,7 @@ function zapi(v: Valores): ClienteWhatsapp {
   };
 }
 
-const FABRICAS: Record<string, (v: Valores) => ClienteWhatsapp> = { baileys, evolution, meta, zapi };
+const FABRICAS: Record<string, (v: Valores) => ClienteWhatsapp> = { baileys, evolution, evolution_go: evolutionGo, meta, zapi };
 
 export function clienteDe(provedor: string, v: Valores): ClienteWhatsapp {
   const f = FABRICAS[provedor];

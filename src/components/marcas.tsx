@@ -36,6 +36,7 @@ const SIGLAS: Record<string, { sigla: string; cor: string }> = {
   deidegraca: { sigla: "dg", cor: "#e4572e" },
   asaas: { sigla: "as", cor: "#0030b9" },
   evolution: { sigla: "Ev", cor: "#0e7490" },
+  evolution_go: { sigla: "Go", cor: "#00758f" },
   zapi: { sigla: "Z", cor: "#1f2937" },
   openai: { sigla: "AI", cor: "#10a37f" },
   groq: { sigla: "gq", cor: "#f55036" },

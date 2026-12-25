@@ -118,6 +118,16 @@ export const GRUPOS: Grupo[] = [
         ],
       },
       {
+        id: "evolution_go",
+        nome: "Evolution Go",
+        resumo: "A Evolution em Go: mais leve que a Evolution API. Ao conectar, o Garimpo cadastra o webhook da instância sozinho (use uma instância só para ele).",
+        ondePegar: { texto: "Documentação da Evolution Go", link: "https://docs.evolutionfoundation.com.br/evolution-go/getting-started" },
+        campos: [
+          { id: "url", rotulo: "URL da Evolution Go", tipo: "url", exemplo: "https://evogo.seudominio.com" },
+          { id: "token", rotulo: "Token da instância", secreto: true, dica: "O token da instância, não a GLOBAL_API_KEY. Se a Evolution Go roda fora deste computador, o endereço público do Garimpo precisa ser alcançável por ela." },
+        ],
+      },
+      {
         id: "meta",
         nome: "API oficial da Meta",
         resumo: "WhatsApp Cloud API. Sem risco de bloqueio, mas a 1ª mensagem precisa de template aprovado.",

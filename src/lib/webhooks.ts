@@ -15,6 +15,7 @@ export async function enderecosWebhook() {
     stripe: [`${b}/api/webhooks/stripe`],
     asaas: [`${b}/api/webhooks/asaas`],
     evolution: [`${b}/api/whatsapp/evolution?t=${await marcaWebhook("evolution")}`],
+    evolution_go: [`${b}/api/whatsapp/evolution-go?t=${await marcaWebhook("evolution_go")}`],
     meta: [`${b}/api/whatsapp/meta`],
     zapi: [`${b}/api/whatsapp/zapi?t=${await marcaWebhook("zapi")}`],
   } as Record<string, string[]>;

@@ -7,9 +7,9 @@
   <img src="public/logo.png" alt="garimpo" width="320">
 </picture>
 
-**Prospecção do começo ao fim: do Google Maps ao Pix, sem planilha no meio.**
+**Prospecção no mundo inteiro: do Google Maps ao pagamento, sem planilha no meio.**
 
-Acha o negócio, gera a prévia, conversa no WhatsApp, rastreia o clique e cobra. Grátis, aberto e com as suas próprias contas.
+Acha o negócio, gera o site com o nome dele, conversa na língua do cliente e cobra na moeda dele. Grátis, aberto e com as suas próprias contas.
 
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-22c55e?style=flat-square)](./LICENSE)
 [![Node 20.19+](https://img.shields.io/badge/node-20.19%2B-3b82f6?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
@@ -23,6 +23,12 @@ Acha o negócio, gera a prévia, conversa no WhatsApp, rastreia o clique e cobra
 <a href="#instalação-rápida"><img src="https://img.shields.io/badge/%E2%AC%87%20Como%20instalar-1b1f26?style=for-the-badge" alt="Como instalar" height="44" /></a>
 &nbsp;
 <a href="https://chat.whatsapp.com/GBKvnYBUEaaBqsJtzibh4r?s=cl&p=i&iam=2"><img src="https://img.shields.io/badge/Comunidade%20no%20WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Comunidade no WhatsApp" height="44" /></a>
+&nbsp;
+<a href="https://deidegraca.com.br/garimpo"><img src="https://img.shields.io/badge/Testar%20sem%20instalar-f3bd45?style=for-the-badge" alt="Testar sem instalar" height="44" /></a>
+
+<br /><br />
+
+<img src=".github/imagens/capa.jpg" alt="Garimpe o mundo inteiro: mapa-múndi com clientes em Madri, Austin e Curitiba, cada um na própria moeda" width="100%" />
 
 </div>
 
@@ -49,6 +55,24 @@ Abra **http://localhost:3000**. A primeira tela pergunta o idioma (português, i
 > Sem paciência? `npm install && npm run dev` já funciona com banco local, sem setup nenhum. Rastro e WhatsApp você liga depois.
 
 **Já tem o Garimpo instalado?** Pare o sistema, faça uma cópia da pasta `dados` e rode `git pull && npm install && npm run setup && npm run tudo`. O banco não é mexido, só ganha colunas e tabelas novas. Quando sai versão nova, o aviso aparece dentro do próprio Garimpo.
+
+## Telas
+
+<img src=".github/imagens/mapa.jpg" alt="Escolha a cidade, veja quem falta: o mapa do Rastro em Madri, com o calor de onde ainda tem gente para abordar" width="100%" />
+
+<img src=".github/imagens/sites.jpg" alt="Cada negócio ganha um site com o nome dele: páginas geradas para negócios de vários países" width="100%" />
+
+<img src=".github/imagens/conversas.jpg" alt="Na língua do cliente, na moeda dele: conversas em espanhol, inglês e português" width="100%" />
+
+| Hoje | Esteira |
+| --- | --- |
+| <img src=".github/imagens/tela-hoje.jpg" alt="Hoje: o funil inteiro e quem espera resposta" /> | <img src=".github/imagens/tela-esteira.jpg" alt="Esteira: de encontrado a fechado" /> |
+| **Conversas** | **Páginas** |
+| <img src=".github/imagens/tela-conversas.jpg" alt="Conversas com cara de WhatsApp" /> | <img src=".github/imagens/tela-paginas.jpg" alt="Páginas: visitas, cliques e tempo" /> |
+| **Aquecedor** | **Cobranças** |
+| <img src=".github/imagens/tela-aquecedor.jpg" alt="Aquecedor: a jornada do número novo" /> | <img src=".github/imagens/tela-cobrancas.jpg" alt="Cobranças em várias moedas" /> |
+
+Os negócios e as conversas das imagens são inventados.
 
 ## Atualizações
 

@@ -1,0 +1,18 @@
+# O que nunca entra na imagem: segredos, dados e o que é gerado no build.
+**/.env
+**/.env.local
+dados
+**/node_modules
+**/.DS_Store
+.git
+.next
+.next-*
+out
+*.tsbuildinfo
+next-env.d.ts
+src/generated
+prisma/schema.prisma
+public/uploads
+servicos/rastro/.local
+servicos/voz/.vozes
+servicos/whatsapp/.sessao

@@ -1,5 +1,7 @@
 "use client";
 
+import { TIPOS_DE_NICHO, termoDoTipo } from "@/lib/nichos";
+import { paisAtual, tr } from "@/lib/i18n";
 import { Check, Crosshair, Loader2, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -9,44 +11,6 @@ import { IconeNegocio } from "@/components/icone-negocio";
 import { tipoDoNegocio } from "@/lib/icones-negocio";
 
 export type AlvoMira = { id: string; nome: string; categoria: string | null; lat: number; lng: number; cidade: string | null };
-
-/** Termo de busca de cada tipo de negócio (o que se digitaria no Maps). */
-const TERMO_DO_TIPO: Record<string, string> = {
-  odonto: "dentista",
-  farmacia: "farmácia",
-  saude: "clínica",
-  barbearia: "barbearia",
-  beleza: "salão de beleza",
-  pet: "pet shop",
-  academia: "academia",
-  pizzaria: "pizzaria",
-  lanchonete: "hamburgueria",
-  cafe: "cafeteria",
-  padaria: "padaria",
-  sorvete: "açaí",
-  bar: "bar",
-  restaurante: "restaurante",
-  mercado: "mercado",
-  lavajato: "lava-jato",
-  auto: "oficina mecânica",
-  construcao: "material de construção",
-  moda: "loja de roupas",
-  otica: "ótica",
-  joias: "joalheria",
-  flores: "floricultura",
-  creche: "escola infantil",
-  escola: "escola de idiomas",
-  hotel: "pousada",
-  advocacia: "advogado",
-  contabilidade: "contabilidade",
-  imobiliaria: "imobiliária",
-  foto: "fotógrafo",
-  grafica: "gráfica",
-  eletronicos: "assistência técnica de celular",
-  moveis: "móveis planejados",
-  eventos: "buffet",
-  escritorio: "agência de marketing",
-};
 
 const RAIOS = [5, 10, 20, 50] as const;
 const QUANTOS = [10, 20, 40] as const;
@@ -79,18 +43,20 @@ export function MiraGarimpo({
 }) {
   const router = useRouter();
   const tipoAlvo = alvo ? tipoDoNegocio(alvo.categoria, alvo.nome) : null;
-  const termoAlvo = alvo ? normal(alvo.categoria || (tipoAlvo && TERMO_DO_TIPO[tipoAlvo.id]) || "") : "";
+  // Os termos saem na língua do país em que você está procurando.
+  const pais = paisAtual();
+  const termoAlvo = alvo ? normal(alvo.categoria || (tipoAlvo && termoDoTipo(tipoAlvo.id, pais)) || "") : "";
 
   // Sugestões: primeiro os tipos que você mais garimpa, depois o resto do catálogo.
   const sugestoes = useMemo(() => {
     const conta = new Map<string, number>();
     for (const c of categoriasConhecidas) {
       const id = tipoDoNegocio(c, null).id;
-      if (TERMO_DO_TIPO[id]) conta.set(id, (conta.get(id) ?? 0) + 1);
+      if (TIPOS_DE_NICHO.includes(id)) conta.set(id, (conta.get(id) ?? 0) + 1);
     }
-    const ids = Object.keys(TERMO_DO_TIPO).sort((a, b) => (conta.get(b) ?? 0) - (conta.get(a) ?? 0));
-    return ids.map((id) => TERMO_DO_TIPO[id]).filter((t) => t !== termoAlvo);
-  }, [categoriasConhecidas, termoAlvo]);
+    const ids = [...TIPOS_DE_NICHO].sort((a, b) => (conta.get(b) ?? 0) - (conta.get(a) ?? 0));
+    return [...new Set(ids.map((id) => termoDoTipo(id, pais)!))].filter((t) => normal(t) !== termoAlvo);
+  }, [categoriasConhecidas, termoAlvo, pais]);
 
   const [nichos, setNichos] = useState<string[]>(() => (termoAlvo ? [termoAlvo] : []));
   const [ultimoAlvo, setUltimoAlvo] = useState(alvo?.id);
@@ -141,7 +107,7 @@ export function MiraGarimpo({
       try {
         r = await garimparAoRedor({ termo: lista[i].termo, lat: alvo.lat, lng: alvo.lng, raioKm, limite: quantos, semSite, cidade: alvo.cidade ?? "", origem: alvo.nome });
       } catch (e) {
-        r = { ok: false, mensagem: e instanceof Error && !e.message.includes("NEXT_REDIRECT") ? e.message : "Sua sessão pode ter expirado: recarregue a página." };
+        r = { ok: false, mensagem: e instanceof Error && !e.message.includes("NEXT_REDIRECT") ? e.message : tr("Sua sessão pode ter expirado: recarregue a página.") };
       }
       setPassos((p) =>
         p.map((x, j) =>
@@ -168,24 +134,24 @@ export function MiraGarimpo({
     }`;
 
   return (
-    <section aria-label="Garimpar ao redor" className="caixa entra overflow-hidden">
+    <section aria-label={tr("Garimpar ao redor")} className="caixa entra overflow-hidden">
       <header className="flex items-center justify-between gap-3 border-b border-linha px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white" style={{ background: "#f97316" }}>
             <Crosshair className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[16px]">Garimpar ao redor</h2>
+            <h2 className="text-[16px]">{tr("Garimpar ao redor")}</h2>
             {alvo ? (
               <p className="flex min-w-0 items-center gap-1.5 truncate text-[13px] text-tinta-3">
-                Alvo: <IconeNegocio categoria={alvo.categoria} nome={alvo.nome} tamanho={18} /> <b className="truncate font-semibold text-tinta">{alvo.nome}</b>
+                {tr("Alvo:")}{" "}<IconeNegocio categoria={alvo.categoria} nome={alvo.nome} tamanho={18} /> <b className="truncate font-semibold text-tinta">{alvo.nome}</b>
               </p>
             ) : (
-              <p className="text-[13px] text-tinta-3">Clique num negócio no mapa para ele virar o alvo.</p>
+              <p className="text-[14px] text-tinta-2">{tr("Clique num negócio do mapa")}</p>
             )}
           </div>
         </div>
-        <button type="button" onClick={aoFechar} disabled={rodando} className="rounded-lg p-1.5 text-tinta-3 hover:bg-rebaixo hover:text-tinta disabled:opacity-40" aria-label="Fechar mira">
+        <button type="button" onClick={aoFechar} disabled={rodando} className="rounded-lg p-1.5 text-tinta-3 hover:bg-rebaixo hover:text-tinta disabled:opacity-40" aria-label={tr("Fechar mira")}>
           <X className="h-4 w-4" />
         </button>
       </header>
@@ -193,8 +159,8 @@ export function MiraGarimpo({
       <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           <fieldset disabled={rodando} className="min-w-0">
-            <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-tinta-3">Raio em volta do alvo</p>
-            <div role="radiogroup" aria-label="Raio" className="flex flex-wrap gap-1.5">
+            <p className="mb-2.5 text-[13px] font-semibold text-tinta-2">{tr("Raio em volta do alvo")}</p>
+            <div role="radiogroup" aria-label={tr("Raio")} className="flex flex-wrap gap-1.5">
               {RAIOS.map((km) => (
                 <button key={km} type="button" role="radio" aria-checked={raioKm === km} onClick={() => aoMudarRaio(km)} className={chip(raioKm === km)}>
                   <span className="num">{km} km</span>
@@ -204,26 +170,26 @@ export function MiraGarimpo({
           </fieldset>
 
           <fieldset disabled={rodando} className="min-w-0">
-            <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-tinta-3">Nichos ({nichos.length}/8)</p>
-            <div className="mb-3 flex flex-wrap gap-1.5 text-[12px]">
+            <p className="mb-2.5 text-[13px] font-semibold text-tinta-2">{tr("Nichos ({0}/8)", nichos.length)}</p>
+            <div className="mb-3 flex flex-wrap gap-1.5 text-[13px]">
               <button type="button" className="btn btn-linha btn-sm" onClick={() => predefinir("mesmo")} disabled={!termoAlvo}>
-                Mesmo tipo
+                {tr("Mesmo tipo")}
               </button>
               <button type="button" className="btn btn-linha btn-sm" onClick={() => predefinir("outros")}>
-                Outros nichos
+                {tr("Outros nichos")}
               </button>
               <button type="button" className="btn btn-linha btn-sm" onClick={() => predefinir("mistura")}>
-                Mistura
+                {tr("Mistura")}
               </button>
               <button type="button" className="btn btn-fantasma btn-sm" onClick={() => setNichos([])} disabled={!nichos.length}>
-                Limpar
+                {tr("Limpar")}
               </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {termoAlvo && (
                 <button type="button" aria-pressed={nichos.includes(termoAlvo)} onClick={() => alternar(termoAlvo)} className={chip(nichos.includes(termoAlvo))}>
                   {nichos.includes(termoAlvo) && <Check className="h-3.5 w-3.5" />}
-                  {termoAlvo} <span className="opacity-70">· do alvo</span>
+                  {termoAlvo} <span className="opacity-70">{tr("· do alvo")}</span>
                 </button>
               )}
               {nichos
@@ -242,7 +208,7 @@ export function MiraGarimpo({
               ))}
               {sugestoes.length > 10 && (
                 <button type="button" onClick={() => setVerTodos((v) => !v)} className="h-8 px-2 text-[13px] font-medium text-tinta-3 underline-offset-2 hover:text-tinta hover:underline">
-                  {verTodos ? "menos" : `+${sugestoes.length - 10} nichos`}
+                  {verTodos ? tr("menos") : tr("+{0} nichos", sugestoes.length - 10)}
                 </button>
               )}
             </div>
@@ -253,17 +219,17 @@ export function MiraGarimpo({
                 adicionar();
               }}
             >
-              <input value={novo} onChange={(e) => setNovo(e.target.value)} maxLength={100} placeholder="Nicho seu: ex. estúdio de pilates, vidraçaria" aria-label="Nicho personalizado" className="campo h-9 flex-1 text-[13px]" />
+              <input value={novo} onChange={(e) => setNovo(e.target.value)} maxLength={100} placeholder={tr("Nicho seu: ex. estúdio de pilates, vidraçaria")} aria-label={tr("Nicho personalizado")} className="campo h-9 flex-1 text-[13px]" />
               <button type="submit" className="btn btn-linha btn-sm h-9" disabled={novo.trim().length < 2}>
-                <Plus className="h-3.5 w-3.5" /> Pôr
+                <Plus className="h-3.5 w-3.5" />{" "}{tr("Pôr")}
               </button>
             </form>
           </fieldset>
 
           <fieldset disabled={rodando} className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-t border-linha pt-5">
             <div className="flex items-center gap-2">
-              <span className="text-[13px] text-tinta-3">Até</span>
-              <div role="radiogroup" aria-label="Quantos por nicho" className="inline-flex rounded-[10px] border border-linha bg-rebaixo p-0.5">
+              <span className="text-[13px] text-tinta-3">{tr("Até")}</span>
+              <div role="radiogroup" aria-label={tr("Quantos por nicho")} className="inline-flex rounded-[10px] border border-linha bg-rebaixo p-0.5">
                 {QUANTOS.map((q) => (
                   <button
                     key={q}
@@ -277,11 +243,11 @@ export function MiraGarimpo({
                   </button>
                 ))}
               </div>
-              <span className="text-[13px] text-tinta-3">por nicho</span>
+              <span className="text-[13px] text-tinta-3">{tr("por nicho")}</span>
             </div>
             <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-tinta-2">
               <input type="checkbox" checked={semSite} onChange={(e) => setSemSite(e.target.checked)} className="h-4 w-4 accent-[var(--acao)]" />
-              Só quem não tem site
+              {tr("Só quem não tem site")}
             </label>
           </fieldset>
         </div>
@@ -291,20 +257,20 @@ export function MiraGarimpo({
           <p className="text-[13px] text-tinta-2">
             {alvo ? (
               <>
-                <b className="num font-semibold text-tinta">{nichos.length}</b> {nichos.length === 1 ? "nicho" : "nichos"} num raio de <b className="num font-semibold text-tinta">{raioKm} km</b>, até{" "}
-                <span className="num">{quantos}</span> cada. Tudo fica guardado aqui em Oportunidades.
+                <b className="num font-semibold text-tinta">{nichos.length}</b>{" "}{tr("{0} num raio de", nichos.length === 1 ? tr("nicho") : tr("nichos"))}{" "}<b className="num font-semibold text-tinta">{raioKm} km</b>{tr(", até")}
+                {" "}<span className="num">{quantos}</span>{" "}{tr("cada.")}
               </>
             ) : (
-              "Escolha o alvo no mapa: qualquer negócio serve de centro."
+              tr("Falta escolher o alvo no mapa.")
             )}
           </p>
           {rodando ? (
             <button type="button" className="btn btn-linha w-full" onClick={() => (parar.current = true)}>
-              Parar depois deste nicho
+              {tr("Parar depois deste nicho")}
             </button>
           ) : (
             <button type="button" className="btn btn-acao w-full" onClick={garimpar} disabled={!alvo || !nichos.length}>
-              <Crosshair className="h-4 w-4" /> Garimpar
+              <Crosshair className="h-4 w-4" />{" "}{tr("Garimpar")}
             </button>
           )}
           {passos.length > 0 && (
@@ -332,13 +298,13 @@ export function MiraGarimpo({
                           {p.novos ? `, ${p.novos} novos` : ""}
                         </span>
                         {p.buscaId && (
-                          <button type="button" className="link ml-1.5 text-[12px]" onClick={() => aoVerBusca(p.buscaId!)}>
-                            ver
+                          <button type="button" className="link ml-1.5 text-[13px]" onClick={() => aoVerBusca(p.buscaId!)}>
+                            {tr("ver")}
                           </button>
                         )}
                       </>
                     )}
-                    {p.mensagem && <span className={`block text-[12px] ${p.estado === "erro" ? "text-erro" : "text-tinta-3"}`}>{p.mensagem}</span>}
+                    {p.mensagem && <span className={`block text-[13px] ${p.estado === "erro" ? "text-erro" : "text-tinta-3"}`}>{p.mensagem}</span>}
                   </span>
                 </li>
               ))}
@@ -346,7 +312,7 @@ export function MiraGarimpo({
           )}
           {!rodando && feitos.length > 0 && (
             <p className="border-t border-linha pt-2.5 text-[13px] text-tinta-2">
-              <b className="num font-semibold text-tinta">{totalAchados}</b> lugares no raio, <b className="num font-semibold text-ok">{totalNovos}</b> que você ainda não tinha.
+              <b className="num font-semibold text-tinta">{totalAchados}</b>{" "}{tr("lugares no raio,")}{" "}<b className="num font-semibold text-ok">{totalNovos}</b>{" "}{tr("que você ainda não tinha.")}
             </p>
           )}
         </div>

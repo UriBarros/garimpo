@@ -1,3 +1,4 @@
+import { dinheiro, regiao, relogio, tr } from "@/lib/i18n";
 import "server-only";
 
 import { db } from "@/lib/db";
@@ -135,6 +136,11 @@ export async function gastoDeHojeUsd() {
   return (r._sum.custoMicro ?? 0) / 1_000_000;
 }
 
+/** Quem cobra em real vê o custo em real; o resto do mundo vê em dólar, que é como os provedores cobram. */
+export const moedaDoCusto = () => (regiao().moeda === "BRL" ? "BRL" : "USD");
+export const cotacao = (p: Pick<Precos, "dolar">) => (moedaDoCusto() === "BRL" ? p.dolar : 1);
+const emDinheiro = (n: number) => dinheiro(n * 100, moedaDoCusto());
+
 export class TetoAtingido extends Error {}
 
 /** Trava "Teto de gasto por dia": sem folga, IA, transcrição e voz param até amanhã. */
@@ -143,9 +149,8 @@ export async function conferirTeto() {
   const t = await lerTravas();
   if (!t.teto.ligado) return;
   const p = await lerPrecos();
-  const gastoReais = (await gastoDeHojeUsd()) * p.dolar;
-  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  if (gastoReais >= t.teto.reaisDia) throw new TetoAtingido(`Teto de gasto do dia atingido (${brl(gastoReais)} de ${brl(t.teto.reaisDia)}). Mude em Travas.`);
+  const gastoReais = (await gastoDeHojeUsd()) * cotacao(p);
+  if (gastoReais >= t.teto.reaisDia) throw new TetoAtingido(tr("Teto de gasto do dia atingido ({0} de {1}). Mude em Travas.", emDinheiro(gastoReais), emDinheiro(t.teto.reaisDia)));
 }
 
 /** Duração de um áudio: WAV pelo cabeçalho; o resto pelo tamanho (nota de voz ≈ 16 kbit/s). */
@@ -171,14 +176,16 @@ export function desdeDo(p: Periodo): Date {
 }
 
 export const NOME_TIPO: Record<string, string> = {
-  resposta: "IA respondendo leads",
-  sugestao: "Sugestões (✨)",
-  ia_escreve: "Pedir para a IA",
-  teste: "Testes de conexão",
-  transcricao: "Transcrição de áudio",
-  voz: "Voz (áudios enviados)",
-  clone: "Clonar voz",
-  externo: "Agentes externos",
+  get resposta() { return tr("IA respondendo leads"); },
+  get sugestao() { return tr("Sugestões"); },
+  get ia_escreve() { return tr("Pedir para a IA"); },
+  get conversa_dono() { return tr("Conversa com a sua IA"); },
+  get treino() { return tr("Treino da IA"); },
+  get teste() { return tr("Testes de conexão"); },
+  get transcricao() { return tr("Transcrição de áudio"); },
+  get voz() { return tr("Voz (áudios enviados)"); },
+  get clone() { return tr("Clonar voz"); },
+  get externo() { return tr("Agentes externos"); },
 };
 
 export async function resumoCustos(periodo: Periodo) {
@@ -201,7 +208,7 @@ export async function resumoCustos(periodo: Periodo) {
   const usd = (m: number | null | undefined) => (m ?? 0) / 1_000_000;
 
   // Por dia (fuso do negócio)
-  const fuso = process.env.TZ_NEGOCIO || "America/Sao_Paulo";
+  const fuso = relogio();
   const chaveDia = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: fuso }).format(d);
   const dias = new Map<string, { ia: number; audio: number; externo: number }>();
   for (let t = desde.getTime(); t <= Date.now(); t += 86_400_000) dias.set(chaveDia(new Date(t)), { ia: 0, audio: 0, externo: 0 });
@@ -218,18 +225,18 @@ export async function resumoCustos(periodo: Periodo) {
   return {
     periodo,
     desde,
-    dolar: precos.dolar,
+    dolar: cotacao(precos),
     total: {
       usd: totalUsd,
-      reais: totalUsd * precos.dolar,
+      reais: totalUsd * cotacao(precos),
       chamadas: total._count._all,
       tokensEntrada: total._sum.tokensEntrada ?? 0,
       tokensSaida: total._sum.tokensSaida ?? 0,
       minutosAudio: (total._sum.segundos ?? 0) / 60,
       caracteresVoz: total._sum.caracteres ?? 0,
     },
-    porResposta: respostas ? (totalUsd * precos.dolar) / respostas : null,
-    porFechado: fechados ? (totalUsd * precos.dolar) / fechados : null,
+    porResposta: respostas ? (totalUsd * cotacao(precos)) / respostas : null,
+    porFechado: fechados ? (totalUsd * cotacao(precos)) / fechados : null,
     respostas,
     fechados,
     semPreco,
@@ -239,7 +246,7 @@ export async function resumoCustos(periodo: Periodo) {
     porModelo: porModelo
       .map((x) => ({ grupo: x.grupo, provedor: x.provedor, modelo: x.modelo, usd: usd(x._sum.custoMicro), chamadas: x._count._all, tokensEntrada: x._sum.tokensEntrada ?? 0, tokensSaida: x._sum.tokensSaida ?? 0, segundos: x._sum.segundos ?? 0, caracteres: x._sum.caracteres ?? 0 }))
       .sort((a, b) => b.usd - a.usd || b.chamadas - a.chamadas),
-    porNegocio: porNegocio.map((x) => ({ id: x.negocioId!, nome: nomes.get(x.negocioId!) ?? "(apagado)", usd: usd(x._sum.custoMicro), chamadas: x._count._all, tokens: (x._sum.tokensEntrada ?? 0) + (x._sum.tokensSaida ?? 0) })),
+    porNegocio: porNegocio.map((x) => ({ id: x.negocioId!, nome: nomes.get(x.negocioId!) ?? tr("(apagado)"), usd: usd(x._sum.custoMicro), chamadas: x._count._all, tokens: (x._sum.tokensEntrada ?? 0) + (x._sum.tokensSaida ?? 0) })),
     agentes: chaves.map((c) => {
       const g = porChave.find((x) => x.chaveId === c.id);
       return { id: c.id, nome: c.nome, prefixo: c.prefixo, ativa: c.ativa, chamadasApi: c.chamadas, ultimoUsoEm: c.ultimoUsoEm, reportes: g?._count._all ?? 0, usd: usd(g?._sum.custoMicro), tokens: (g?._sum.tokensEntrada ?? 0) + (g?._sum.tokensSaida ?? 0) };

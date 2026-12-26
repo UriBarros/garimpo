@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { autorDe, corpo, ok, rota } from "@/lib/api";
-import { db } from "@/lib/db";
+import { autorDe, corpo, erro, ok, rota } from "@/lib/api";
+import { contem, db } from "@/lib/db";
 import { ehEtapa } from "@/lib/etapas";
 import { criarNegocio } from "@/lib/negocios";
 
@@ -13,7 +13,7 @@ export const GET = rota(async (req) => {
   const q = u.get("q");
   const limite = Math.min(200, Math.max(1, Number(u.get("limite")) || 50));
   const negocios = await db.negocio.findMany({
-    where: { ...(etapa && ehEtapa(etapa) ? { etapa } : {}), ...(q ? { OR: [{ nome: { contains: q } }, { cidade: { contains: q } }] } : {}) },
+    where: { ...(etapa && ehEtapa(etapa) ? { etapa } : {}), ...(q ? { OR: [{ nome: contem(q) }, { cidade: contem(q) }] } : {}) },
     orderBy: { etapaEm: "desc" },
     take: limite,
   });
@@ -36,10 +36,13 @@ const esquema = z.object({
   placeId: opt,
   foto: opt,
   observacoes: z.string().max(4000).nullish(),
+  /** O que vender para ele. Sem isto, o produto em foco. */
+  produtoId: z.string().max(60).nullish(),
 });
 
 export const POST = rota(async (req, quem) => {
   const d = await corpo(req, esquema);
+  if (d.produtoId && !(await db.produto.count({ where: { id: d.produtoId } }))) return erro(404, "nao_encontrado", "Produto não existe.");
   const r = await criarNegocio({ ...d, origem: quem.tipo === "chave" ? "api" : "manual" }, autorDe(quem));
   return ok({ novo: r.novo, negocio: await db.negocio.findUnique({ where: { id: r.negocio.id } }) }, r.novo ? 201 : 200);
 });

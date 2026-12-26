@@ -1,55 +1,48 @@
+import { local, tr } from "@/lib/i18n";
+import { User } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icone, type NomeIcone } from "@/components/icones";
 
-/**
- * Cabeçalho de página. Nas telas do menu o nome já está na barra do topo (estilo Zapflow):
- * aqui fica só a linha do que a tela faz e as ações. Em telas internas (com "voltar"), o título aparece.
- */
-export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode; voltar?: { href: string; texto: string }; sobre?: string }) {
-  if (!voltar) {
-    if (!sub && !acoes) return null;
-    return (
-      <header className="mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        {sub ? <p className="max-w-[72ch] text-[15px] text-tinta-3">{sub}</p> : <span />}
-        {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
-      </header>
-    );
-  }
+/** O topo de toda tela: título grande no meio, as abas do módulo e o que dá para fazer. */
+export function Cabecalho({ titulo, abas, acoes, voltar }: { titulo: ReactNode; abas?: ReactNode; acoes?: ReactNode; voltar?: { href: string; texto: string } }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0">
-        {voltar && (
-          <Link href={voltar.href} className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-tinta-3 hover:text-tinta">
-            <span aria-hidden>←</span> {voltar.texto}
-          </Link>
-        )}
-        <h1 className="text-[30px] leading-[1.05] sm:text-[36px]">{titulo}</h1>
-        {sub && <p className="mt-2.5 max-w-[64ch] text-[15px] text-tinta-3">{sub}</p>}
-      </div>
-      {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
+    <header className="topo">
+      {voltar && (
+        <Link href={voltar.href} className="topo-volta">
+          <span aria-hidden>←</span> {voltar.texto}
+        </Link>
+      )}
+      <h2>{titulo}</h2>
+      {abas}
+      {acoes && <div className="topo-acoes">{acoes}</div>}
     </header>
   );
 }
 
-export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p-4 sm:p-5", icone }: { titulo?: ReactNode; sub?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; corpo?: string; icone?: NomeIcone }) {
+export type Aba = { href: string; nome: string; conta?: number };
+
+/** As partes de um módulo. Cada aba é uma tela com endereço próprio. */
+export function Abas({ itens, atual, rotulo }: { itens: readonly Aba[]; atual: string; rotulo: string }) {
   return (
-    <section className={`caixa ${className}`}>
-      {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-linha px-4 py-3.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            {icone && (
-              <span className="icone-chip icone-chip-sm">
-                <Icone nome={icone} className="h-4 w-4" />
-              </span>
-            )}
-            <div className="min-w-0">
-            {titulo && <h2 className="text-[16px]">{titulo}</h2>}
-            {sub && <p className="text-[13px] text-tinta-3">{sub}</p>}
-            </div>
-          </div>
-          {acoes && <div className="flex items-center gap-2">{acoes}</div>}
+    <nav aria-label={rotulo} className="abas">
+      {itens.map((a) => (
+        <Link key={a.href} href={a.href} scroll={false} aria-current={a.href === atual ? "page" : undefined}>
+          {a.nome}
+          {!!a.conta && <b>{a.conta}</b>}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function Caixa({ titulo, children, corpo = "p-4 sm:p-5" }: { titulo?: ReactNode; children: ReactNode; corpo?: string }) {
+  return (
+    <section className="caixa">
+      {titulo && (
+        <header className="border-b border-linha px-4 py-3.5 sm:px-5">
+          <h2 className="text-[18px]">{titulo}</h2>
         </header>
       )}
       <div className={corpo}>{children}</div>
@@ -57,46 +50,47 @@ export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p
   );
 }
 
-export function Vazio({ titulo, texto, acao, icone = "brilho" }: { titulo: string; texto?: ReactNode; acao?: ReactNode; icone?: NomeIcone }) {
+export function Vazio({ titulo, acao, icone = "brilho" }: { titulo: string; acao?: ReactNode; icone?: NomeIcone }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-[16px] border border-dashed border-linha-forte px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-[28px] border border-dashed border-linha-forte bg-[var(--vidro-2)] px-6 py-12 text-center">
       <span className="icone-chip mb-2">
         <Icone nome={icone} className="h-5 w-5" />
       </span>
-      <p className="display text-[18px]">{titulo}</p>
-      {texto && <p className="max-w-[52ch] text-[14px] text-tinta-3">{texto}</p>}
+      <p className="display text-[20px]">{titulo}</p>
       {acao && <div className="mt-3">{acao}</div>}
     </div>
   );
 }
 
-export function Campo({ rotulo, dica, children, erro }: { rotulo: ReactNode; dica?: ReactNode; children: ReactNode; erro?: string | null }) {
+export function Campo({ rotulo, dica, children }: { rotulo: ReactNode; dica?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-medium text-tinta-2">{rotulo}</span>
       {children}
-      {erro ? <span className="mt-1 block text-[13px] text-erro">{erro}</span> : dica ? <span className="mt-1 block text-[13px] text-tinta-3">{dica}</span> : null}
+      {dica && <span className="mt-1 block text-[13px] text-tinta-3">{dica}</span>}
     </label>
   );
 }
 
-export function Aviso({ tipo = "info", children }: { tipo?: "info" | "ok" | "alerta" | "erro"; children: ReactNode }) {
-  const cor = { info: "border-info/30 bg-info-suave text-info", ok: "border-ok/30 bg-ok-suave text-ok", alerta: "border-alerta/30 bg-alerta-suave text-alerta", erro: "border-erro/30 bg-erro-suave text-erro" }[tipo];
-  return <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-3.5 py-2.5 text-[14px] ${cor}`}>{children}</div>;
-}
-
-/** Número com rótulo e comparação com a semana anterior. */
-export function Numero({ rotulo, valor, antes, formato = (n: number) => n.toLocaleString("pt-BR") }: { rotulo: string; valor: number; antes?: number; formato?: (n: number) => string }) {
-  const dif = antes === undefined ? null : valor - antes;
+/** Os números da tela numa faixa só. Com href, o número leva para onde ele nasce. */
+export function Faixa({ itens }: { itens: { nome: string; valor: ReactNode; href?: string }[] }) {
   return (
-    <div className="min-w-0 px-4 py-4 sm:px-5">
-      <p className="rotulo">{rotulo}</p>
-      <p className="num mt-1.5 truncate text-[26px] font-medium leading-none">{formato(valor)}</p>
-      {dif !== null && (
-        <p className={`mt-2 text-[12px] ${dif > 0 ? "text-ok" : dif < 0 ? "text-erro" : "text-tinta-3"}`}>
-          {dif === 0 ? "igual à semana passada" : `${dif > 0 ? "+" : "−"}${formato(Math.abs(dif))} na semana`}
-        </p>
-      )}
+    <div className="faixa hachura">
+      {itens.map((n) => {
+        const miolo = (
+          <>
+            <span>{n.nome}</span>
+            <strong>{n.valor}</strong>
+          </>
+        );
+        return n.href ? (
+          <Link key={n.nome} href={n.href}>
+            {miolo}
+          </Link>
+        ) : (
+          <div key={n.nome}>{miolo}</div>
+        );
+      })}
     </div>
   );
 }
@@ -118,20 +112,22 @@ export function quando(d: Date | string | null | undefined) {
   const data = typeof d === "string" ? new Date(d) : d;
   const s = (Date.now() - data.getTime()) / 1000;
   if (s < 60) return "agora";
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
-  if (s < 86400 * 7) return `há ${Math.floor(s / 86400)} d`;
-  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  if (s < 3600) return tr("há {0} min", Math.floor(s / 60));
+  if (s < 86400) return tr("há {0} h", Math.floor(s / 3600));
+  if (s < 86400 * 7) return tr("há {0} d", Math.floor(s / 86400));
+  return data.toLocaleDateString(local(), { day: "2-digit", month: "short" });
 }
 
 export function dataHora(d: Date | string | null | undefined) {
   if (!d) return "—";
-  return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(d).toLocaleString(local(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Iniciais num quadrado colorido pelo nome (sempre a mesma cor para o mesmo negócio). */
 const TONS = ["#3e63dd", "#475467", "#6e56cf", "#0e7490", "#b4235a", "#a15c07", "#5b6b85", "#4f6b8a"];
-export function Avatar({ nome, tamanho = 40 }: { nome: string; tamanho?: number }) {
+export function Avatar({ nome, tamanho = 40, foto }: { nome: string; tamanho?: number; foto?: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (foto) return <img src={foto} alt="" width={tamanho} height={tamanho} loading="lazy" className="shrink-0 object-cover" style={{ width: tamanho, height: tamanho, borderRadius: tamanho * 0.3 }} />;
   let h = 0;
   for (const c of nome) h = (h * 31 + c.charCodeAt(0)) | 0;
   const cor = TONS[Math.abs(h) % TONS.length];
@@ -147,7 +143,7 @@ export function Avatar({ nome, tamanho = 40 }: { nome: string; tamanho?: number 
       className="display grid shrink-0 place-items-center font-semibold text-white"
       style={{ width: tamanho, height: tamanho, borderRadius: tamanho * 0.3, background: cor, fontSize: tamanho * 0.36, letterSpacing: "-0.02em" }}
     >
-      {ini}
+      {/\p{L}/u.test(nome) ? ini : <User style={{ width: tamanho * 0.5, height: tamanho * 0.5 }} />}
     </span>
   );
 }

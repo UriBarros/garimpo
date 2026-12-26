@@ -1,5 +1,7 @@
 "use client";
 
+import { normalizarNumero } from "@/lib/telefone";
+import { dadosDoPais, local, paisAtual, tr } from "@/lib/i18n";
 import {
   Box,
   Check,
@@ -29,10 +31,8 @@ import { criarEstiloMapa, type TemaMapa } from "@/lib/mapa-estilos";
 import type { Lugar } from "@/lib/rastro";
 import { classificarSite, temSiteProprio } from "@/lib/site";
 
-export type EtapaMapa = "ENCONTRADO" | "PREVIA_PRONTA" | "CONTATADO" | "RESPONDEU" | "FECHADO" | "DESCARTADO";
-
 export type LugarBusca = Lugar & {
-  /** Id estável (o da memória de Oportunidades), quando houver. */
+  /** Id estável (o da memória do Rastro), quando houver. */
   id?: string;
   jaTem: boolean;
   negocioId?: string;
@@ -109,12 +109,9 @@ export function statusTerritorial(etapa: string | null): StatusTerritorial {
   return "virgem";
 }
 
-function linkWhatsapp(telefone: string | null): string | null {
-  if (!telefone) return null;
-  const digitos = telefone.replace(/\D/g, "");
-  if (digitos.length < 10) return null;
-  const comPais = digitos.startsWith("55") ? digitos : `55${digitos}`;
-  return `https://wa.me/${comPais}`;
+function linkWhatsapp(l: Lugar): string | null {
+  const n = normalizarNumero(l.telefone, l.pais);
+  return n && `https://wa.me/${n}`;
 }
 
 type Props = {
@@ -132,7 +129,7 @@ type Props = {
   alturaClass?: string;
   /** Área varrida por cada busca (anéis de cobertura). */
   areas?: AreaBusca[];
-  /** Conteúdo a mais no dossiê do lugar selecionado (ex.: histórico de buscas em Oportunidades). */
+  /** Conteúdo a mais no dossiê do lugar selecionado (ex.: histórico de buscas). */
   dossieExtra?: (lugar: LugarBusca) => React.ReactNode;
   /** Quanto "não ter site" pesa na chance (depende do que o dono vende). */
   pesoSite?: "forte" | "medio" | "neutro";
@@ -147,12 +144,12 @@ const LYR_MIRA_CENTRO = "garimpo-mira-centro";
 const COR_MIRA = "#f97316";
 
 const ROTULO_STATUS: Record<StatusTerritorial, { label: string; cor: string; bg: string }> = {
-  virgem: { label: "Virgem · não abordado", cor: "#16a34a", bg: "rgba(34, 197, 94, 0.16)" },
-  esteira: { label: "Na esteira", cor: "#0284c7", bg: "rgba(56, 189, 248, 0.16)" },
-  abordado: { label: "Já abordado", cor: "#d97706", bg: "rgba(245, 158, 11, 0.18)" },
-  respondeu: { label: "Respondeu!", cor: "#059669", bg: "rgba(16, 185, 129, 0.2)" },
-  cliente: { label: "Cliente fechado", cor: "#b45309", bg: "rgba(251, 191, 36, 0.22)" },
-  descartado: { label: "Descartado", cor: "#64748b", bg: "rgba(148, 163, 184, 0.16)" },
+  virgem: { get label() { return tr("Virgem · não abordado"); }, cor: "#16a34a", bg: "rgba(34, 197, 94, 0.16)" },
+  esteira: { get label() { return tr("Na esteira"); }, cor: "#0284c7", bg: "rgba(56, 189, 248, 0.16)" },
+  abordado: { get label() { return tr("Já abordado"); }, cor: "#d97706", bg: "rgba(245, 158, 11, 0.18)" },
+  respondeu: { get label() { return tr("Respondeu!"); }, cor: "#059669", bg: "rgba(16, 185, 129, 0.2)" },
+  cliente: { get label() { return tr("Cliente fechado"); }, cor: "#b45309", bg: "rgba(251, 191, 36, 0.22)" },
+  descartado: { get label() { return tr("Descartado"); }, cor: "#64748b", bg: "rgba(148, 163, 184, 0.16)" },
 };
 
 /** Cor do anel de cada lugar no mapa: diz em que pé está a conversa. */
@@ -287,7 +284,7 @@ function aplicarCamadas(map: maplibregl.Map, d: DadosMapa, o: OpcoesMapa) {
       type: "symbol",
       source: SRC_AREAS_ROT,
       minzoom: 8,
-      layout: { "text-field": ["get", "rotulo"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-anchor": "bottom", "text-offset": [0, -0.3] },
+      layout: { "text-field": ["get", "rotulo"], "text-font": [tr("Noto Sans Regular")], "text-size": 11, "text-anchor": "bottom", "text-offset": [0, -0.3] },
       paint: { "text-color": escuro ? "#7dd3fc" : "#0369a1", "text-halo-color": escuro ? "#0b0d10" : "#ffffff", "text-halo-width": 1.4 },
     },
     o.cobertura,
@@ -300,11 +297,11 @@ function aplicarCamadas(map: maplibregl.Map, d: DadosMapa, o: OpcoesMapa) {
   // 1b. Mira do "Garimpar ao redor": o raio que vai ser varrido
   fonte(map, SRC_MIRA, d.mira);
   const temMira = d.mira.features.length > 0;
-  camada(map, { id: LYR_MIRA_FILL, type: "fill", source: SRC_MIRA, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": COR_MIRA, "fill-opacity": 0.07 } }, temMira);
-  camada(map, { id: LYR_MIRA_LINHA, type: "line", source: SRC_MIRA, filter: ["==", ["geometry-type"], "Polygon"], paint: { "line-color": COR_MIRA, "line-width": 2, "line-opacity": 0.9 } }, temMira);
+  camada(map, { id: LYR_MIRA_FILL, type: "fill", source: SRC_MIRA, filter: ["==", ["geometry-type"], tr("Polygon")], paint: { "fill-color": COR_MIRA, "fill-opacity": 0.07 } }, temMira);
+  camada(map, { id: LYR_MIRA_LINHA, type: "line", source: SRC_MIRA, filter: ["==", ["geometry-type"], tr("Polygon")], paint: { "line-color": COR_MIRA, "line-width": 2, "line-opacity": 0.9 } }, temMira);
   camada(
     map,
-    { id: LYR_MIRA_CENTRO, type: "circle", source: SRC_MIRA, filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": COR_MIRA, "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" } },
+    { id: LYR_MIRA_CENTRO, type: "circle", source: SRC_MIRA, filter: ["==", ["geometry-type"], tr("Point")], paint: { "circle-radius": 5, "circle-color": COR_MIRA, "circle-stroke-width": 2, "circle-stroke-color": "#ffffff" } },
     temMira,
   );
 
@@ -364,7 +361,7 @@ function aplicarCamadas(map: maplibregl.Map, d: DadosMapa, o: OpcoesMapa) {
       type: "symbol",
       source: SRC_PONTOS,
       filter: ehGrupo,
-      layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true },
+      layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": [tr("Noto Sans Bold")], "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true },
       paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.55)", "text-halo-width": 1.2 },
     },
     true,
@@ -433,6 +430,7 @@ export function MapaRastro({
   pesoSite = "forte",
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [lng0, lat0, zoom0] = dadosDoPais(paisAtual()).centro;
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mlRef = useRef<typeof maplibregl | null>(null);
   // Callbacks mais recentes para os eventos do mapa (registrados uma vez só).
@@ -580,8 +578,8 @@ export function MapaRastro({
       const map = new ML.Map({
         container: containerRef.current,
         style: criarEstiloMapa(inicial),
-        center: [-47.0608, -22.9056],
-        zoom: 4.2,
+        center: [lng0, lat0],
+        zoom: zoom0,
         pitch: 0,
         attributionControl: { compact: true },
       });
@@ -596,7 +594,7 @@ export function MapaRastro({
       map.on("error", (e) => console.warn("[mapa]", e?.error?.message ?? e));
       // Se o mapa não carregar em 12 s (rede, WebGL desligado), avisa em vez de ficar preto.
       setTimeout(() => {
-        if (!cancelado && !map.loaded()) setErroMapa("O mapa não carregou. Recarregue a página (Cmd+Shift+R) ou confira a internet.");
+        if (!cancelado && !map.loaded()) setErroMapa(tr("O mapa não carregou. Recarregue a página (Cmd+Shift+R) ou confira a internet."));
       }, 12_000);
       // Ícones dos tipos de negócio: desenhados na primeira vez que o mapa pede (e de novo depois de trocar o tema).
       map.on("styleimagemissing", (e) => imagemQueFalta(map, e.id));
@@ -785,7 +783,7 @@ export function MapaRastro({
     if (!map || !ML) return;
     const alvo = visiveis.length ? visiveis : enriquecidos;
     if (!alvo.length) {
-      map.flyTo({ center: [-47.0608, -22.9056], zoom: 4.2, pitch: 0, bearing: 0, duration: 500 });
+      map.flyTo({ center: [lng0, lat0], zoom: zoom0, pitch: 0, bearing: 0, duration: 500 });
       return;
     }
     if (alvo.length === 1) {
@@ -816,7 +814,7 @@ export function MapaRastro({
   const sel = selecionadoItem;
   const selSite = sel ? classificarSite(sel.lugar.site) : null;
   const selCelular = sel ? temCelular(sel.lugar.telefone) : false;
-  const selWa = sel ? linkWhatsapp(sel.lugar.telefone) : null;
+  const selWa = sel ? linkWhatsapp(sel.lugar) : null;
   const selNegocioId = sel ? statusOverrides[sel.id]?.negocioId || adicionados[sel.id] || sel.lugar.negocioId : undefined;
   const zoomPct = Math.round((zoomAtual / 14) * 100);
 
@@ -826,33 +824,33 @@ export function MapaRastro({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha bg-superficie px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Segmentado
-            rotulo="Calor do mapa"
+            rotulo={tr("Calor do mapa")}
             valor={modoCalor}
             aoMudar={setModoCalor}
             opcoes={[
-              { id: "inteligente", label: "Tudo" },
-              { id: "oportunidade", label: "Virgens" },
-              { id: "abordados", label: "Abordados" },
-              { id: "off", label: "Sem calor" },
+              { id: "inteligente", label: tr("Tudo") },
+              { id: "oportunidade", label: tr("Virgens") },
+              { id: "abordados", label: tr("Abordados") },
+              { id: "off", label: tr("Sem calor") },
             ]}
           />
           {areas.length > 0 && (
-            <Alternar ativo={cobertura} aoMudar={() => setCobertura((v) => !v)} titulo="Um anel em volta da área que cada busca varreu">
-              <CircleDashed className="h-3.5 w-3.5" /> Áreas
+            <Alternar ativo={cobertura} aoMudar={() => setCobertura((v) => !v)} titulo={tr("Um anel em volta da área que cada busca varreu")}>
+              <CircleDashed className="h-3.5 w-3.5" />{" "}{tr("Áreas")}
             </Alternar>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmentado
-            rotulo="Tema do mapa"
+            rotulo={tr("Tema do mapa")}
             valor={tema}
             aoMudar={setTema}
             opcoes={[
-              { id: "noturno", label: "Noturno" },
-              { id: "claro", label: "Claro" },
+              { id: "noturno", label: tr("Noturno") },
+              { id: "claro", label: tr("Claro") },
             ]}
           />
-          <Alternar ativo={modo3d} aoMudar={() => setModo3d((v) => !v)} titulo="Prédios em 3D e mapa inclinado">
+          <Alternar ativo={modo3d} aoMudar={() => setModo3d((v) => !v)} titulo={tr("Prédios em 3D e mapa inclinado")}>
             <Box className="h-3.5 w-3.5" /> 3D
           </Alternar>
         </div>
@@ -867,17 +865,17 @@ export function MapaRastro({
         <img ref={fotoRef} alt="" aria-hidden className="pointer-events-none absolute inset-0 z-[5] h-full w-full" style={{ display: "none", objectFit: "fill" }} />
         {!pronto && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-[13px] text-white/70">
-            {erroMapa ?? "Carregando o mapa…"}
+            {erroMapa ?? tr("Carregando o mapa…")}
           </div>
         )}
 
         {/* Raio-X do território (canto superior esquerdo), nas cores do painel */}
         {enriquecidos.length > 0 && (
-          <div className={`absolute left-3 top-3 z-20 w-[min(272px,calc(100%-24px))] flex-col gap-2.5 rounded-[12px] border border-linha bg-superficie p-3 text-tinta shadow-[var(--sombra-alta)] ${sel ? "hidden xl:flex" : "flex"}`}>
+          <div className={`absolute left-3 top-3 z-20 w-[min(330px,calc(100%-24px))] flex-col gap-2.5 rounded-[12px] border border-linha bg-superficie p-3 text-tinta shadow-[var(--sombra-alta)] ${sel ? "hidden xl:flex" : "flex"}`}>
             <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-tinta-3">Raio-X do território</p>
-              <p className="text-[11px] text-tinta-3">
-                <b className="num text-[13px] font-semibold text-tinta">{stats.pctCoberto}%</b> trabalhado
+              <p className="text-[13px] font-semibold text-tinta-2">{tr("Raio-X do território")}</p>
+              <p className="text-[13px] text-tinta-3">
+                <b className="num text-[13px] font-semibold text-tinta">{stats.pctCoberto}%</b>{" "}{tr("trabalhado")}
               </p>
             </div>
 
@@ -892,17 +890,17 @@ export function MapaRastro({
                 ] as const
               ).map(([n, cor], i) => (n > 0 ? <span key={i} style={{ width: `${(n / Math.max(1, stats.total)) * 100}%`, background: cor }} /> : null))}
             </div>
-            <p className="-mt-1 text-[11px] leading-snug text-tinta-3">
-              <b className="num font-semibold text-ok">{stats.quentesVirgens}</b> quentes esperando abordagem
+            <p className="-mt-1 text-[13px] leading-snug text-tinta-3">
+              <b className="num font-semibold text-ok">{stats.quentesVirgens}</b>{" "}{tr("quentes esperando abordagem")}
             </p>
 
-            <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Mostrar no mapa">
+            <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label={tr("Mostrar no mapa")}>
               {(
                 [
-                  { id: "todos", label: "Todos", count: stats.total, cor: "text-tinta" },
-                  { id: "virgem", label: "Virgens", count: stats.virgens, cor: "text-ok" },
-                  { id: "abordado", label: "Abordados", count: stats.abordados, cor: "text-alerta" },
-                  { id: "cliente", label: "Clientes", count: stats.clientes, cor: "text-alerta" },
+                  { id: "todos", label: tr("Todos"), count: stats.total, cor: "text-tinta" },
+                  { id: "virgem", label: tr("Virgens"), count: stats.virgens, cor: "text-ok" },
+                  { id: "abordado", label: tr("Abordados"), count: stats.abordados, cor: "text-alerta" },
+                  { id: "cliente", label: tr("Clientes"), count: stats.clientes, cor: "text-alerta" },
                 ] as const
               ).map((f) => (
                 <button
@@ -916,7 +914,7 @@ export function MapaRastro({
                   }`}
                 >
                   <span className={`num text-[13px] font-semibold ${f.cor}`}>{f.count}</span>
-                  <span className="text-[10px] text-tinta-3">{f.label}</span>
+                  <span className="text-[13px] text-tinta-3">{f.label}</span>
                 </button>
               ))}
             </div>
@@ -924,15 +922,15 @@ export function MapaRastro({
             {stats.virgens > 0 && (
               <button type="button" onClick={irParaProximoAlvo} className="btn btn-acao btn-sm w-full">
                 <Target className="h-3.5 w-3.5" />
-                Próxima melhor oportunidade
+                {tr("Próxima melhor oportunidade")}
               </button>
             )}
           </div>
         )}
 
         {!enriquecidos.length && (
-          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border border-linha bg-superficie px-4 py-1.5 text-[12px] font-medium text-tinta shadow-[var(--sombra-alta)]">
-            {lugares.length ? "Resultados sem coordenadas de mapa" : "Busque um tipo de negócio e uma cidade para ver os lugares aqui"}
+          <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded-full border border-linha bg-superficie px-4 py-1.5 text-[13px] font-medium text-tinta shadow-[var(--sombra-alta)]">
+            {lugares.length ? tr("Resultados sem coordenadas de mapa") : tr("Busque um tipo de negócio e uma cidade para ver os lugares aqui")}
           </div>
         )}
 
@@ -944,27 +942,27 @@ export function MapaRastro({
               <div className="min-w-0">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-bold uppercase tracking-wide"
                     style={{ color: ROTULO_STATUS[sel.status].cor, background: ROTULO_STATUS[sel.status].bg }}
                   >
                     {ROTULO_STATUS[sel.status].label}
                   </span>
-                  <span className="num inline-flex items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[10px] font-bold text-tinta">
+                  <span className="num inline-flex items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[13px] font-bold text-tinta">
                     <Sparkles className="h-2.5 w-2.5 text-[#22c55e]" />
-                    {sel.score}% chance
+                    {tr("{0}% chance", sel.score)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <IconeNegocio categoria={sel.lugar.categoria} nome={sel.lugar.nome} tamanho={34} />
                   <div className="min-w-0">
                     <p className="display truncate text-[16px] leading-snug text-tinta">{sel.lugar.nome}</p>
-                    {sel.lugar.categoria && <p className="truncate text-[12px] text-tinta-3">{sel.lugar.categoria}</p>}
+                    {sel.lugar.categoria && <p className="truncate text-[13px] text-tinta-3">{sel.lugar.categoria}</p>}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Fechar dossiê"
+                aria-label={tr("Fechar dossiê")}
                 onClick={() => aoSelecionar(null)}
                 className="rounded-lg p-1 text-tinta-3 hover:bg-rebaixo hover:text-tinta"
               >
@@ -972,14 +970,14 @@ export function MapaRastro({
               </button>
             </div>
 
-            {sel.lugar.endereco && <p className="mt-2 line-clamp-2 text-[12px] text-tinta-2">{sel.lugar.endereco}</p>}
-            {sel.lugar.telefone && <p className="num mt-1 text-[12px] font-medium text-tinta">{sel.lugar.telefone}</p>}
+            {sel.lugar.endereco && <p className="mt-2 line-clamp-2 text-[13px] text-tinta-2">{sel.lugar.endereco}</p>}
+            {sel.lugar.telefone && <p className="num mt-1 text-[13px] font-medium text-tinta">{sel.lugar.telefone}</p>}
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               {sel.lugar.nota !== null && (
-                <span className="num inline-flex items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[12px] font-medium text-tinta">
+                <span className="num inline-flex items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[13px] font-medium text-tinta">
                   <Star className="h-3 w-3 fill-current text-alerta" />
-                  {sel.lugar.nota.toLocaleString("pt-BR")}
+                  {sel.lugar.nota.toLocaleString(local())}
                   {sel.lugar.totalAvaliacoes ? ` (${sel.lugar.totalAvaliacoes})` : ""}
                 </span>
               )}
@@ -998,11 +996,11 @@ export function MapaRastro({
                 </a>
               ) : (
                 <span className="selo selo-ok">
-                  <Globe className="h-3 w-3" /> sem site
+                  <Globe className="h-3 w-3" />{" "}{tr("sem site")}
                 </span>
               )}
               <span className={`selo ${!sel.lugar.telefone ? "selo-erro" : selCelular ? "" : "selo-alerta"}`}>
-                <Phone className="h-3 w-3" /> {!sel.lugar.telefone ? "sem telefone" : selCelular ? "celular" : "fixo"}
+                <Phone className="h-3 w-3" /> {!sel.lugar.telefone ? tr("sem telefone") : selCelular ? "celular" : "fixo"}
               </span>
             </div>
 
@@ -1011,14 +1009,14 @@ export function MapaRastro({
             {/* Ações rápidas de detetive: marcar abordagem / respondeu / cliente / descartar */}
             {aoMarcarStatus && (
               <div className="mt-3 border-t border-linha pt-2.5">
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-tinta-3">Marcar no rastro</p>
+                <p className="mb-1.5 text-[13px] font-semibold text-tinta-2">{tr("Marcar no rastro")}</p>
                 <div className="grid grid-cols-4 gap-1">
                   {(
                     [
-                      { etapa: "CONTATADO", label: "Abordei", icon: Check, ativo: sel.status === "abordado", cor: "border-[#f59e0b] bg-[#f59e0b]/15 text-[#f59e0b]" },
-                      { etapa: "RESPONDEU", label: "Respondeu", icon: MessageCircle, ativo: sel.status === "respondeu", cor: "border-[#10b981] bg-[#10b981]/15 text-[#10b981]" },
-                      { etapa: "FECHADO", label: "Cliente", icon: Trophy, ativo: sel.status === "cliente", cor: "border-[#fbbf24] bg-[#fbbf24]/20 text-[#d97706]" },
-                      { etapa: "DESCARTADO", label: "Descartar", icon: XCircle, ativo: sel.status === "descartado", cor: "border-linha-forte bg-rebaixo text-tinta-2" },
+                      { etapa: "CONTATADO", label: tr("Abordei"), icon: Check, ativo: sel.status === "abordado", cor: "border-[#f59e0b] bg-[#f59e0b]/15 text-[#f59e0b]" },
+                      { etapa: "RESPONDEU", label: tr("Respondeu"), icon: MessageCircle, ativo: sel.status === "respondeu", cor: "border-[#10b981] bg-[#10b981]/15 text-[#10b981]" },
+                      { etapa: "FECHADO", label: tr("Cliente"), icon: Trophy, ativo: sel.status === "cliente", cor: "border-[#fbbf24] bg-[#fbbf24]/20 text-[#d97706]" },
+                      { etapa: "DESCARTADO", label: tr("Descartar"), icon: XCircle, ativo: sel.status === "descartado", cor: "border-linha-forte bg-rebaixo text-tinta-2" },
                     ] as const
                   ).map((btn) => {
                     const Icone = btn.icon;
@@ -1028,7 +1026,7 @@ export function MapaRastro({
                         type="button"
                         disabled={marcandoId === sel.id}
                         onClick={() => aoMarcarStatus(sel.lugar, btn.etapa)}
-                        className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
+                        className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border px-0.5 py-1.5 text-[13px] font-semibold transition-colors ${
                           btn.ativo ? btn.cor : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte hover:text-tinta"
                         }`}
                       >
@@ -1048,24 +1046,24 @@ export function MapaRastro({
                   href={selWa}
                   target="_blank"
                   rel="noreferrer"
-                  className="btn h-9 flex-1 bg-[#22c55e] px-3 text-[12px] font-bold text-[#052e16] hover:bg-[#4ade80]"
+                  className="btn h-9 flex-1 bg-[#22c55e] px-3 text-[13px] font-bold text-[#052e16] hover:bg-[#4ade80]"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   WhatsApp
                 </a>
               )}
               {selNegocioId ? (
-                <Link href={`/negocios/${selNegocioId}`} className="btn btn-linha h-9 flex-1 px-3 text-[12px]">
-                  Abrir ficha
+                <Link href={`/negocios/${selNegocioId}`} className="btn btn-linha h-9 flex-1 px-3 text-[13px]">
+                  {tr("Abrir ficha")}
                 </Link>
               ) : (
                 <button
                   type="button"
                   disabled={adicionandoId === sel.id}
                   onClick={() => aoAdicionar(sel.lugar)}
-                  className="btn btn-acao h-9 flex-1 px-3 text-[12px]"
+                  className="btn btn-acao h-9 flex-1 px-3 text-[13px]"
                 >
-                  {adicionandoId === sel.id ? "Salvando…" : "Pôr na esteira"}
+                  {adicionandoId === sel.id ? tr("Salvando…") : tr("Pôr na esteira")}
                 </button>
               )}
               {sel.lugar.linkMaps && (
@@ -1073,8 +1071,8 @@ export function MapaRastro({
                   href={sel.lugar.linkMaps}
                   target="_blank"
                   rel="noreferrer"
-                  title="Abrir no Google Maps"
-                  className="btn btn-linha h-9 shrink-0 px-2.5 text-[12px]"
+                  title={tr("Abrir no Google Maps")}
+                  className="btn btn-linha h-9 shrink-0 px-2.5 text-[13px]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -1084,23 +1082,23 @@ export function MapaRastro({
         )}
 
         {/* Legenda: o que cada forma e cor quer dizer */}
-        <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-linha bg-superficie px-2.5 py-1.5 text-[11px] text-tinta-2 shadow-[var(--sombra)] md:flex">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-linha bg-superficie px-2.5 py-1.5 text-[13px] text-tinta-2 shadow-[var(--sombra)] md:flex">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-9 rounded-full" style={{ background: `linear-gradient(90deg, #64748b, #eab308, ${COR_QUENTE})` }} />
-            grupo: trabalhado → vale ir
+            {tr("grupo: trabalhado → vale ir")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_QUENTE }} /> quente
+            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_QUENTE }} />{" "}{tr("quente")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_STATUS.abordado }} /> abordado
+            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_STATUS.abordado }} />{" "}{tr("abordado")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_STATUS.cliente }} /> cliente
+            <span className="h-3 w-3 rounded-full border-2" style={{ borderColor: COR_STATUS.cliente }} />{" "}{tr("cliente")}
           </span>
           {cobertura && areas.length > 0 && (
             <span className="inline-flex items-center gap-1">
-              <span className="h-3 w-3 rounded-full border border-dashed" style={{ borderColor: "#38bdf8" }} /> área de uma busca
+              <span className="h-3 w-3 rounded-full border border-dashed" style={{ borderColor: "#38bdf8" }} />{" "}{tr("área de uma busca")}
             </span>
           )}
         </div>
@@ -1110,25 +1108,25 @@ export function MapaRastro({
           <button
             type="button"
             onClick={centralizarTodos}
-            title="Enquadrar todos os lugares"
+            title={tr("Enquadrar todos os lugares")}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-linha bg-superficie text-tinta-2 shadow-[var(--sombra)] transition-colors hover:bg-rebaixo hover:text-tinta"
           >
             <Crosshair className="h-3.5 w-3.5" />
           </button>
-          <div className="flex h-8 items-center rounded-lg border border-linha bg-superficie px-1 text-[12px] text-tinta-2 shadow-[var(--sombra)]">
+          <div className="flex h-8 items-center rounded-lg border border-linha bg-superficie px-1 text-[13px] text-tinta-2 shadow-[var(--sombra)]">
             <button
               type="button"
               onClick={() => darZoom(-1)}
-              aria-label="Diminuir zoom"
+              aria-label={tr("Diminuir zoom")}
               className="flex h-6 w-6 items-center justify-center rounded hover:bg-rebaixo hover:text-tinta"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className="num px-2 text-[11px] font-medium text-tinta">{zoomPct}%</span>
+            <span className="num px-2 text-[13px] font-medium text-tinta">{zoomPct}%</span>
             <button
               type="button"
               onClick={() => darZoom(1)}
-              aria-label="Aumentar zoom"
+              aria-label={tr("Aumentar zoom")}
               className="flex h-6 w-6 items-center justify-center rounded hover:bg-rebaixo hover:text-tinta"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -1142,7 +1140,7 @@ export function MapaRastro({
 
 function Segmentado<T extends string>({ rotulo, valor, aoMudar, opcoes }: { rotulo: string; valor: T; aoMudar: (v: T) => void; opcoes: { id: T; label: string }[] }) {
   return (
-    <div role="radiogroup" aria-label={rotulo} className="inline-flex h-8 items-center gap-0.5 rounded-[9px] border border-linha bg-rebaixo p-0.5 text-[12px] font-medium">
+    <div role="radiogroup" aria-label={rotulo} className="inline-flex h-8 items-center gap-0.5 rounded-[9px] border border-linha bg-rebaixo p-0.5 text-[13px] font-medium">
       {opcoes.map((o) => (
         <button
           key={o.id}
@@ -1166,7 +1164,7 @@ function Alternar({ ativo, aoMudar, titulo, children }: { ativo: boolean; aoMuda
       aria-pressed={ativo}
       title={titulo}
       onClick={aoMudar}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-[12px] font-medium transition-colors ${
+      className={`inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-[13px] font-medium transition-colors ${
         ativo ? "border-acao bg-acao text-acao-texto" : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte hover:text-tinta"
       }`}
     >

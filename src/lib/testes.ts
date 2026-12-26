@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
 
 import type { GrupoId } from "@/lib/catalogo";
@@ -15,7 +16,7 @@ export async function testarIntegracao(g: GrupoId, p: string, emailDoUsuario: st
   if (g === "transcricao" || g === "voz") return testarVoz(g, p);
   if (g === "publicacao") return testarPages();
   const v = await integracao(g, p);
-  if (!v) return { ok: false, mensagem: "Salve as chaves antes de testar." };
+  if (!v) return { ok: false, mensagem: tr("Salve as chaves antes de testar.") };
   const pedir = async (url: string, headers: Record<string, string>) => {
     const r = await fetch(url, { headers, signal: AbortSignal.timeout(10_000), cache: "no-store" });
     return { ok: r.ok, status: r.status, dados: (await r.json().catch(() => ({}))) as Record<string, unknown> };
@@ -23,33 +24,33 @@ export async function testarIntegracao(g: GrupoId, p: string, emailDoUsuario: st
   try {
     if (g === "checkout" && p === "mercadopago") {
       const r = await pedir("https://api.mercadopago.com/users/me", { authorization: `Bearer ${v.accessToken}` });
-      return r.ok ? { ok: true, mensagem: `Conectado à conta ${r.dados.nickname ?? r.dados.email ?? ""}.` } : { ok: false, mensagem: `O Mercado Pago recusou o token (${r.status}).` };
+      return r.ok ? { ok: true, mensagem: `Conectado à conta ${r.dados.nickname ?? r.dados.email ?? ""}.` } : { ok: false, mensagem: tr("O Mercado Pago recusou o token ({0}).", r.status) };
     }
     if (g === "checkout" && p === "stripe") {
       const r = await pedir("https://api.stripe.com/v1/balance", { authorization: `Bearer ${v.secretKey}` });
-      return r.ok ? { ok: true, mensagem: `Chave válida (${String(v.secretKey).startsWith("sk_test") ? "modo teste" : "produção"}).` } : { ok: false, mensagem: `A Stripe recusou a chave (${r.status}).` };
+      return r.ok ? { ok: true, mensagem: tr("Chave válida ({0}).", String(v.secretKey).startsWith("sk_test") ? tr("modo teste") : tr("produção")) } : { ok: false, mensagem: tr("A Stripe recusou a chave ({0}).", r.status) };
     }
     if (g === "checkout" && p === "asaas") {
       const base = v.sandbox === true ? "https://api-sandbox.asaas.com/v3" : "https://api.asaas.com/v3";
       const r = await pedir(`${base}/finance/balance`, { access_token: String(v.apiKey), "user-agent": "garimpo" });
-      return r.ok ? { ok: true, mensagem: "Chave do Asaas válida." } : { ok: false, mensagem: `O Asaas recusou a chave (${r.status}).` };
+      return r.ok ? { ok: true, mensagem: tr("Chave do Asaas válida.") } : { ok: false, mensagem: tr("O Asaas recusou a chave ({0}).", r.status) };
     }
     if (g === "checkout" && p === "pix_manual") {
-      return v.chave && v.nome && v.cidade ? { ok: true, mensagem: "Pronto: o QR do Pix sai com a sua chave." } : { ok: false, mensagem: "Preencha chave, nome e cidade." };
+      return v.chave && v.nome && v.cidade ? { ok: true, mensagem: tr("Pronto: o QR do Pix sai com a sua chave.") } : { ok: false, mensagem: tr("Preencha chave, nome e cidade.") };
     }
     if (g === "whatsapp") {
       const s = await clienteDe(p, v).situacao();
-      if (s.estado === "conectado") return { ok: true, mensagem: `Conectado${s.numero ? ` (${s.numero})` : ""}.` };
-      if (s.estado === "fora_do_ar") return { ok: false, mensagem: s.detalhe ?? "Não respondeu." };
-      return { ok: true, mensagem: "Chegou ao serviço. Falta conectar o número (QR code em Conversas)." };
+      if (s.estado === "conectado") return { ok: true, mensagem: tr("Conectado{0}.", s.numero ? ` (${s.numero})` : "") };
+      if (s.estado === "fora_do_ar") return { ok: false, mensagem: s.detalhe ?? tr("Não respondeu.") };
+      return { ok: true, mensagem: tr("Chegou ao serviço. Falta conectar o número (QR code em Conversas).") };
     }
     if (g === "rastro") return testarProvedorRastro(p, v);
     if (g === "email") {
-      await enviarEmail(emailDoUsuario, "Teste do Garimpo", "<p>Se você recebeu isto, o e-mail está funcionando.</p>");
-      return { ok: true, mensagem: `E-mail de teste enviado para ${emailDoUsuario}.` };
+      await enviarEmail(emailDoUsuario, tr("Teste do Garimpo"), `<p>${tr("Se você recebeu isto, o e-mail está funcionando.")}</p>`);
+      return { ok: true, mensagem: tr("E-mail de teste enviado para {0}.", emailDoUsuario) };
     }
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
   }
-  return { ok: false, mensagem: "Sem teste para este provedor." };
+  return { ok: false, mensagem: tr("Sem teste para este provedor.") };
 }

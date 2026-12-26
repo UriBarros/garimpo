@@ -16,3 +16,19 @@ servicos/*/.env
 public/uploads/
 .next-*
 servicos/voz/.vozes
+
+# Material de desenvolvimento: fica só na máquina de quem desenvolve.
+/docs/
+/marca/
+/scripts/
+/test/
+/tests/
+/referencias/
+/decisions.md
+AGENTS.md
+CLAUDE.md
+DESIGN.md
+PRODUCT.md
+.claude/
+.cursor/
+.impeccable/

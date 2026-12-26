@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -36,7 +37,7 @@ export function useGravador() {
   const iniciar = useCallback(async () => {
     setErro(null);
     if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setErro("Este navegador não grava áudio. Use Chrome, Edge, Firefox ou Safari recentes.");
+      setErro(tr("Este navegador não grava áudio. Use Chrome, Edge, Firefox ou Safari recentes."));
       return false;
     }
     try {
@@ -75,7 +76,7 @@ export function useGravador() {
       return true;
     } catch (e) {
       limpar();
-      setErro(e instanceof DOMException && e.name === "NotAllowedError" ? "O navegador bloqueou o microfone. Libere no cadeado da barra de endereço." : "Não consegui abrir o microfone.");
+      setErro(e instanceof DOMException && e.name === "NotAllowedError" ? tr("O navegador bloqueou o microfone. Libere no cadeado da barra de endereço.") : tr("Não consegui abrir o microfone."));
       return false;
     }
   }, [limpar]);

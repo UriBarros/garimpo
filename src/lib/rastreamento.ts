@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
 
 import { db } from "@/lib/db";
@@ -66,12 +67,12 @@ export function tipoDoLink(href: string | null) {
   if (!href) return null;
   const h = href.toLowerCase();
   if (h.includes("wa.me") || h.includes("whatsapp")) return "WhatsApp";
-  if (h.startsWith("tel:")) return "Telefone";
+  if (h.startsWith("tel:")) return tr("Telefone");
   if (h.startsWith("mailto:")) return "E-mail";
   if (h.includes("instagram.com")) return "Instagram";
-  if (h.includes("maps.google") || h.includes("google.com/maps") || h.includes("goo.gl/maps")) return "Mapa";
-  if (h.startsWith("#")) return "Âncora";
-  return "Link";
+  if (h.includes("maps.google") || h.includes("google.com/maps") || h.includes("goo.gl/maps")) return tr("Mapa");
+  if (h.startsWith("#")) return tr("Âncora");
+  return tr("Link");
 }
 
 export type ResumoRastreio = {

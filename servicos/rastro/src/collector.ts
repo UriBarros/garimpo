@@ -13,7 +13,7 @@ import { acceptNormalConsent, actionRequiredReason, findResultsFeed, getResultCa
 import { MapsActionRequired, type MapsLead } from "./maps/types";
 
 export type CollectInput = {
-  sessionId: string; termo: string; cidade: string; target: number; isCancelled: () => boolean;
+  sessionId: string; termo: string; cidade: string; pais: string; idioma: "pt-BR" | "en" | "es"; target: number; isCancelled: () => boolean;
   /** placeIds ou links do Maps que já estão na esteira: nem entram na conta. */
   exclude?: Set<string>;
   /** Só quem não tem site próprio (Instagram, WhatsApp, Linktree e afins contam como sem site). */
@@ -29,10 +29,12 @@ function zoomDoRaio(raioKm: number) {
   return Math.max(8, Math.min(15, Math.round(14.5 - Math.log2(Math.max(1, raioKm) / 1.5))));
 }
 
-const NOT_FOUND = /O Google Maps não encontrou|não encontrou resultados|Google Maps can't find|No results found/i;
-const END_OF_LIST = /Você chegou ao fim da lista|You've reached the end of the list/i;
+const NOT_FOUND = /O Google Maps não encontrou|não encontrou resultados|Google Maps can't find|No results found|Google Maps no (?:puede encontrar|encontró|encuentra)|No se (?:encontraron|han encontrado) resultados/i;
+const END_OF_LIST = /Você chegou ao fim da lista|You've reached the end of the list|(?:Has llegado|Llegaste) al final de la lista/i;
 /** Link que não é site próprio: para "só sem site", esses continuam sendo oportunidade. */
 const NAO_E_SITE = /(^|\.)(instagram\.com|wa\.me|whatsapp\.com|facebook\.com|fb\.com|fb\.me|linktr\.ee|linktree\.com|bio\.link|beacons\.ai|carrd\.co|taplink\.cc|lnk\.bio|msha\.ke|allmylinks\.com|bit\.ly|tinyurl\.com|cutt\.ly|tiktok\.com|youtube\.com|youtu\.be|ifood\.com\.br|anota\.ai|goomer\.app|booksy\.com|trinks\.com|canva\.site|sites\.google\.com|business\.site|wixsite\.com|bestbarbers\.app|appbarber\.com\.br|greenbarber\.com\.br|linksinsta\.me|linkbio\.co|linkme\.bio|instabio\.cc|agendaedu\.com|simplesagenda\.com\.br|agendor\.com\.br)$/i;
+
+const EM = { "pt-BR": "em", en: "in", es: "en" };
 
 const pause = (page: Page, min: number, max: number) => page.waitForTimeout(min + Math.random() * (max - min));
 
@@ -63,8 +65,8 @@ async function waitForOutcome(page: Page, timeout = 25_000): Promise<"place" | "
 async function readPlace(page: Page, input: CollectInput, mapsUrl: string) {
   await page.locator("h1").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
   // Endereço e telefone chegam um instante depois do título; lugar sem endereço não segura a busca.
-  await page.locator('button[data-item-id="address"], button[aria-label^="Endereço" i], button[aria-label^="Address" i]').first().waitFor({ state: "attached", timeout: 2_500 }).catch(() => undefined);
-  return extractVisibleBusinessData(page, { segment: input.termo, locality: input.cidade, country: "BR", mapsUrl });
+  await page.locator('button[data-item-id="address"], button[aria-label^="Endereço" i], button[aria-label^="Address" i], button[aria-label^="Direcci" i]').first().waitFor({ state: "attached", timeout: 2_500 }).catch(() => undefined);
+  return extractVisibleBusinessData(page, { segment: input.termo, locality: input.cidade, country: input.pais, mapsUrl });
 }
 
 function excluido(input: CollectInput, url: string, id?: string) {
@@ -78,7 +80,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
   const page = await mapsBrowser.page(input.sessionId); let retain = false;
   // Campos opcionais ausentes não podem segurar a busca (navegações têm o próprio timeout).
   page.setDefaultTimeout(2_000);
-  const base = { segment: input.termo, locality: input.cidade, country: "BR" };
+  const base = { segment: input.termo, locality: input.cidade, country: input.pais };
   const leads = input.found ?? [];
 
   // Lotes JSON da lista, na ordem em que chegam.
@@ -107,9 +109,10 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
 
   try {
     const p = input.perto;
+    const lugar = `hl=${input.idioma}&gl=${input.pais.toLowerCase()}`;
     const url = p
-      ? `https://www.google.com/maps/search/${encodeURIComponent(input.termo)}/@${p.lat},${p.lng},${zoomDoRaio(p.raioKm)}z?hl=pt-BR`
-      : `https://www.google.com/maps/search/${encodeURIComponent(`${input.termo} em ${input.cidade}`)}?hl=pt-BR`;
+      ? `https://www.google.com/maps/search/${encodeURIComponent(input.termo)}/@${p.lat},${p.lng},${zoomDoRaio(p.raioKm)}z?${lugar}`
+      : `https://www.google.com/maps/search/${encodeURIComponent(`${input.termo} ${EM[input.idioma]} ${input.cidade}`)}?${lugar}`;
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
     await acceptNormalConsent(page);
     await checkBlocked(page);

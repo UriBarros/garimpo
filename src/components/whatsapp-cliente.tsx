@@ -1,5 +1,6 @@
 "use client";
 
+import { local, tr } from "@/lib/i18n";
 import { Check, Mic, Pause, Play, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
@@ -63,7 +64,7 @@ export function PlayerAudio({ src, nossa }: { src: string; nossa: boolean }) {
   return (
     <div className="flex w-[min(260px,62vw)] items-center gap-2.5 px-1 py-1">
       <audio ref={ref} src={src} preload="metadata" />
-      <button type="button" onClick={alternar} disabled={erro} aria-label={tocando ? "Pausar áudio" : "Ouvir áudio"} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--wa-selo-texto)] transition-transform active:scale-95 disabled:opacity-40">
+      <button type="button" onClick={alternar} disabled={erro} aria-label={tocando ? tr("Pausar áudio") : tr("Ouvir áudio")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--wa-selo-texto)] transition-transform active:scale-95 disabled:opacity-40">
         {tocando ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 translate-x-px fill-current" />}
       </button>
       <div className="min-w-0 flex-1">
@@ -79,8 +80,8 @@ export function PlayerAudio({ src, nossa }: { src: string; nossa: boolean }) {
           <div className={`absolute inset-y-0 left-0 rounded-full ${nossa ? "bg-[var(--wa-check)]" : "bg-[var(--wa-ok)]"}`} style={{ width: `${pct}%` }} />
           <div className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${nossa ? "bg-[var(--wa-check)]" : "bg-[var(--wa-ok)]"}`} style={{ left: `${pct}%` }} />
         </div>
-        <p className="num mt-1.5 flex justify-between text-[11px] text-[var(--wa-meta)]">
-          <span>{erro ? "arquivo indisponível" : mmss(tocando || pos ? pos : dur)}</span>
+        <p className="num mt-1.5 flex justify-between text-[13px] text-[var(--wa-meta)]">
+          <span>{erro ? tr("arquivo indisponível") : mmss(tocando || pos ? pos : dur)}</span>
           <button
             type="button"
             className="rounded px-1 font-semibold hover:bg-black/5"
@@ -106,7 +107,7 @@ export function BotaoTranscrever({ eventoId }: { eventoId: string }) {
   const [rodando, iniciar] = useTransition();
   const router = useRouter();
   return (
-    <span className="flex flex-wrap items-center gap-2 px-1.5 pt-1 text-[12px]">
+    <span className="flex flex-wrap items-center gap-2 px-1.5 pt-1 text-[13px]">
       <button
         type="button"
         disabled={rodando}
@@ -114,13 +115,13 @@ export function BotaoTranscrever({ eventoId }: { eventoId: string }) {
         onClick={() =>
           iniciar(async () => {
             const x = await transcreverDeNovo(eventoId);
-            setR(x?.ok ? null : (x?.mensagem ?? "Falhou."));
+            setR(x?.ok ? null : (x?.mensagem ?? tr("Falhou.")));
             if (x?.ok) router.refresh();
           })
         }
       >
         <RefreshCw className={`h-3 w-3 ${rodando ? "animate-spin" : ""}`} />
-        {rodando ? "Transcrevendo…" : "Transcrever"}
+        {rodando ? tr("Transcrevendo…") : tr("Transcrever")}
       </button>
       {r && <span className="text-erro">{r}</span>}
     </span>
@@ -139,22 +140,22 @@ export function Rascunho({ id, texto, motivo, tokens, temVoz }: { id: string; te
   return (
     <div className="flex justify-end">
       <form action={enviar} className="w-[min(440px,88%)] rounded-[10px] rounded-tr-none border-2 border-dashed border-[var(--wa-ia)] bg-[var(--wa-recebida)] p-2 text-[var(--wa-recebida-texto)] shadow-sm">
-        <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[12px] font-semibold text-[var(--wa-ia)]">
-          <Sparkles className="h-3.5 w-3.5" /> Rascunho da IA{tokens ? <span className="num font-normal opacity-70">· {tokens.toLocaleString("pt-BR")} tokens</span> : null}
+        <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[13px] font-semibold text-[var(--wa-ia)]">
+          <Sparkles className="h-3.5 w-3.5" />{" "}{tr("Rascunho da IA")}{tokens ? <span className="num font-normal opacity-70">{tr("· {0} tokens", tokens.toLocaleString(local()))}</span> : null}
         </p>
         <textarea name="texto" value={valor} onChange={(e) => setValor(e.target.value)} rows={Math.min(8, Math.max(2, Math.ceil(valor.length / 46)))} className="w-full resize-none rounded-md bg-transparent px-1 text-[14.5px] leading-snug outline-none focus:bg-black/[0.03]" />
-        {motivo && <p className="px-1 text-[12px] text-[var(--wa-meta)]">{motivo}</p>}
-        {enviarR && !enviarR.ok && <p className="px-1 pt-1 text-[12px] text-erro">{enviarR.mensagem}</p>}
+        {motivo && <p className="px-1 text-[13px] text-[var(--wa-meta)]">{motivo}</p>}
+        {enviarR && !enviarR.ok && <p className="px-1 pt-1 text-[13px] text-erro">{enviarR.mensagem}</p>}
         <div className="mt-2 flex items-center gap-2">
           <button className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--wa-verde)] text-[14px] font-bold text-[var(--wa-verde-texto)] hover:brightness-95">
-            <Check className="h-4 w-4" /> Enviar
+            <Check className="h-4 w-4" />{" "}{tr("Enviar")}
           </button>
           {temVoz && (
-            <label className="flex items-center gap-1.5 text-[12px] text-[var(--wa-selo-texto)]">
-              <input type="checkbox" name="audio" value="1" className="accent-[var(--wa-verde)]" /> em áudio
+            <label className="flex items-center gap-1.5 text-[13px] text-[var(--wa-selo-texto)]">
+              <input type="checkbox" name="audio" value="1" className="accent-[var(--wa-verde)]" />{" "}{tr("em áudio")}
             </label>
           )}
-          <button formAction={descartar} aria-label="Descartar rascunho" className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wa-borda)] text-[var(--wa-selo-texto)] hover:bg-black/5">
+          <button formAction={descartar} aria-label={tr("Descartar rascunho")} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wa-borda)] text-[var(--wa-selo-texto)] hover:bg-black/5">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>

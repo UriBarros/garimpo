@@ -239,7 +239,7 @@ function estiloNoturno(): StyleSpecification {
   };
 }
 
-/** Estilo Clean (inspirado na referência clara): fundo cinza-papel, ruas brancas e avenidas amarelas suaves. */
+/** Estilo Clean: fundo cinza-papel, ruas brancas e avenidas amarelas suaves. */
 function estiloClean(): StyleSpecification {
   return {
     version: 8,

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
 
 import { ativo, configGeral } from "@/lib/config";
@@ -7,7 +8,7 @@ export class EmailIndisponivel extends Error {}
 
 export async function enviarEmail(para: string, assunto: string, html: string) {
   const r = await ativo("email");
-  if (!r?.valores.apiKey) throw new EmailIndisponivel("E-mail não configurado (Conexões → E-mail).");
+  if (!r?.valores.apiKey) throw new EmailIndisponivel(tr("E-mail não configurado (Conexões → E-mail)."));
   const { nomeSistema } = await configGeral();
   const resp = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -20,7 +21,7 @@ export async function enviarEmail(para: string, assunto: string, html: string) {
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!resp.ok) throw new Error(`Resend respondeu ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
+  if (!resp.ok) throw new Error(tr("Resend respondeu {0}: {1}", resp.status, (await resp.text()).slice(0, 200)));
 }
 
 /** Aviso para todos os usuários do painel (pagamento recebido etc.). */

@@ -1,4 +1,5 @@
-import { siCloudflarepages, siOpenstreetmap, siX, siDocker, siGithub, siGooglemaps, siMercadopago, siMeta, siPix, siPostgresql, siResend, siStripe, siSupabase, siVercel, siWhatsapp, siClaude, siN8n, siAnthropic, siGooglegemini, siDeepseek, siOpenrouter, siElevenlabs, siDeepgram, type SimpleIcon } from "simple-icons";
+import { tr } from "@/lib/i18n";
+import { siCloudflarepages, siOpenstreetmap, siX, siDocker, siGithub, siGooglemaps, siMercadopago, siMeta, siPix, siPostgresql, siResend, siStripe, siSupabase, siVercel, siWhatsapp, siClaude, siN8n, siAnthropic, siGooglegemini, siDeepseek, siOpenrouter, siElevenlabs, siDeepgram, siInstagram, siYoutube, type SimpleIcon } from "simple-icons";
 
 /** Ícones das marcas (Simple Icons, CC0). Sem ícone oficial: sigla num quadrado. */
 const ICONES: Record<string, SimpleIcon> = {
@@ -20,6 +21,8 @@ const ICONES: Record<string, SimpleIcon> = {
   claude: siClaude,
   n8n: siN8n,
   x: siX,
+  instagram: siInstagram,
+  youtube: siYoutube,
   anthropic: siAnthropic,
   google: siGooglegemini,
   xai: siX,
@@ -32,10 +35,8 @@ const ICONES: Record<string, SimpleIcon> = {
 };
 
 const SIGLAS: Record<string, { sigla: string; cor: string }> = {
-  mamaevireidev: { sigla: "mvd", cor: "#1677d4" },
-  deidegraca: { sigla: "dg", cor: "#e4572e" },
   asaas: { sigla: "as", cor: "#0030b9" },
-  evolution: { sigla: "Ev", cor: "#0e7490" },
+  evolution: { get sigla() { return tr("Ev"); }, cor: "#0e7490" },
   zapi: { sigla: "Z", cor: "#1f2937" },
   openai: { sigla: "AI", cor: "#10a37f" },
   groq: { sigla: "gq", cor: "#f55036" },

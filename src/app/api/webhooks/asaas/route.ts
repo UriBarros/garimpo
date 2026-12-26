@@ -1,4 +1,5 @@
-import { conferirPagamento } from "@/lib/checkout";
+import { conferirDevolucao, conferirPagamento } from "@/lib/checkout";
+import { responderWebhook } from "@/lib/checkout/webhook";
 import { integracao } from "@/lib/config";
 import { iguais } from "@/lib/cripto";
 import { db } from "@/lib/db";
@@ -10,9 +11,9 @@ export async function POST(req: Request) {
   if (!v) return Response.json({ ok: false }, { status: 404 });
   if (v.webhookToken && !iguais(req.headers.get("asaas-access-token") ?? "", String(v.webhookToken))) return Response.json({ ok: false }, { status: 401 });
   const e = (await req.json().catch(() => ({}))) as { event?: string; payment?: { paymentLink?: string | null; externalReference?: string | null } };
-  if (!["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"].includes(e.event ?? "")) return Response.json({ ok: true });
+  const devolveu = e.event === "PAYMENT_REFUNDED";
+  if (!devolveu && !["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"].includes(e.event ?? "")) return Response.json({ ok: true });
   const ref = e.payment?.paymentLink;
   const c = ref ? await db.cobranca.findFirst({ where: { provedor: "asaas", externoId: ref } }) : e.payment?.externalReference ? await db.cobranca.findUnique({ where: { token: e.payment.externalReference } }) : null;
-  if (c) await conferirPagamento(c.id);
-  return Response.json({ ok: true });
+  return responderWebhook(() => (!c ? null : devolveu ? conferirDevolucao(c.id) : conferirPagamento(c.id, { estrito: true })));
 }

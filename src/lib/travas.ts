@@ -1,5 +1,7 @@
+import { relogio } from "@/lib/i18n";
 import "server-only";
 
+import { hojeLocal, type ConfigAquecimento } from "@/lib/aquecimento";
 import { configConversa, salvarConversa } from "@/lib/config";
 import { db } from "@/lib/db";
 import { lerAgente, salvarAgente } from "@/lib/ia/config";
@@ -11,6 +13,7 @@ import { lerAgente, salvarAgente } from "@/lib/ia/config";
  */
 
 export type Travas = {
+  aquecimento: ConfigAquecimento;
   pausa: { ligado: boolean };
   modoTeste: { ligado: boolean; numeros: string[] };
   limiteDia: { ligado: boolean; valor: number };
@@ -25,6 +28,7 @@ export type Travas = {
 export type IdTrava = keyof Travas;
 
 type Extras = {
+  aquecimento: ConfigAquecimento;
   limiteDia: boolean;
   espacamento: boolean;
   horario: Travas["horario"];
@@ -35,6 +39,7 @@ type Extras = {
 };
 
 const EXTRAS_PADRAO: Extras = {
+  aquecimento: { ligado: false, inicio: "", numero: null, feitos: [] },
   limiteDia: true,
   espacamento: true,
   horario: { ligado: false, inicio: "08:00", fim: "20:00", dias: [1, 2, 3, 4, 5, 6] },
@@ -49,7 +54,7 @@ async function lerExtras(): Promise<Extras> {
   if (!v) return EXTRAS_PADRAO;
   try {
     const x = JSON.parse(v) as Partial<Extras>;
-    return { ...EXTRAS_PADRAO, ...x, horario: { ...EXTRAS_PADRAO.horario, ...x.horario }, teto: { ...EXTRAS_PADRAO.teto, ...x.teto } };
+    return { ...EXTRAS_PADRAO, ...x, aquecimento: { ...EXTRAS_PADRAO.aquecimento, ...x.aquecimento }, horario: { ...EXTRAS_PADRAO.horario, ...x.horario }, teto: { ...EXTRAS_PADRAO.teto, ...x.teto } };
   } catch {
     return EXTRAS_PADRAO;
   }
@@ -62,6 +67,7 @@ async function gravarExtras(x: Extras) {
 export async function lerTravas(): Promise<Travas> {
   const [c, a, x] = await Promise.all([configConversa(), lerAgente(), lerExtras()]);
   return {
+    aquecimento: x.aquecimento,
     pausa: { ligado: c.pausado },
     modoTeste: { ligado: c.somenteTeste, numeros: c.numerosTeste },
     limiteDia: { ligado: x.limiteDia, valor: c.limiteDia },
@@ -86,6 +92,13 @@ export async function salvarTrava<K extends IdTrava>(id: K, dados: Partial<Trava
   const t = { ...atual[id], ...dados } as Travas[K];
   const x = await lerExtras();
   switch (id) {
+    case "aquecimento": {
+      const m = t as Travas["aquecimento"];
+      const valida = /^\d{4}-\d{2}-\d{2}$/.test(String(m.inicio)) && !Number.isNaN(Date.parse(m.inicio)) && m.inicio <= hojeLocal();
+      const inicio = valida ? m.inicio : x.aquecimento.inicio || hojeLocal();
+      await gravarExtras({ ...x, aquecimento: { ...x.aquecimento, ligado: !!m.ligado, inicio } });
+      break;
+    }
     case "pausa":
       await salvarConversa({ pausado: !!(t as Travas["pausa"]).ligado });
       break;
@@ -140,8 +153,27 @@ export async function salvarTrava<K extends IdTrava>(id: K, dados: Partial<Trava
   return (await lerTravas())[id];
 }
 
+/** Guarda o número que está aquecendo. Trocou de número: recomeça do dia 1 e devolve true. */
+export async function conferirNumeroAquecido(numero: string | null) {
+  const atual = numero?.replace(/\D/g, "");
+  const x = await lerExtras();
+  if (!atual || !x.aquecimento.ligado || x.aquecimento.numero === atual) return false;
+  const trocou = !!x.aquecimento.numero;
+  await gravarExtras({ ...x, aquecimento: { ligado: true, numero: atual, inicio: trocou ? hojeLocal() : x.aquecimento.inicio, feitos: trocou ? [] : x.aquecimento.feitos } });
+  return trocou;
+}
+
+/** Marca ou desmarca um passo da jornada do aquecedor. */
+export async function marcarPassoAquecimento(tarefa: string, feito: boolean) {
+  const x = await lerExtras();
+  const feitos = new Set(x.aquecimento.feitos);
+  if (feito) feitos.add(tarefa);
+  else feitos.delete(tarefa);
+  await gravarExtras({ ...x, aquecimento: { ...x.aquecimento, feitos: [...feitos] } });
+}
+
 /** Agora está dentro do horário de envio? (fuso do negócio, padrão São Paulo) */
-export function dentroDoHorario(h: Travas["horario"], agora = new Date(), fuso = process.env.TZ_NEGOCIO || "America/Sao_Paulo") {
+export function dentroDoHorario(h: Travas["horario"], agora = new Date(), fuso = relogio()) {
   if (!h.ligado) return true;
   const partes = new Intl.DateTimeFormat("en-US", { timeZone: fuso, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(agora);
   const dia = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(partes.find((p) => p.type === "weekday")!.value);

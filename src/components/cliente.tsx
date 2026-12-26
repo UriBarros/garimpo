@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -9,8 +10,19 @@ export const Fechavel = createContext<(() => void) | null>(null);
 
 export type Resultado = { ok: boolean; mensagem?: string; ir?: string; dados?: Record<string, unknown> } | null;
 
+/** Rede caiu no meio da ação (Garimpo reiniciando, sem internet): avisa em vez de derrubar a tela. */
+export async function tentar(acao: Promise<Resultado>): Promise<Resultado> {
+  try {
+    return await acao;
+  } catch (e) {
+    // fetch sem resposta é TypeError; o resto (redirecionamento do Next, por exemplo) segue o caminho dele.
+    if (e instanceof TypeError) return { ok: false, mensagem: tr("O Garimpo não respondeu. Confira se deu certo antes de repetir.") };
+    throw e;
+  }
+}
+
 /** Botão de envio que mostra "aguarde" enquanto a ação roda. */
-export function Enviar({ children, className = "btn btn-acao", pendente = "Aguarde…", name, value }: { children: ReactNode; className?: string; pendente?: string; name?: string; value?: string }) {
+export function Enviar({ children, className = "btn btn-acao", pendente = tr("Aguarde…"), name, value }: { children: ReactNode; className?: string; pendente?: string; name?: string; value?: string }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className={className} disabled={pending} name={name} value={value} aria-busy={pending}>
@@ -38,9 +50,21 @@ export function Form({
   limparAoSalvar?: boolean;
   depois?: (r: Resultado) => void;
 }) {
-  const [estado, despachar] = useActionState(acao, null);
+  const deuErro = useRef(false);
+  const [estado, despachar] = useActionState(async (antes: Resultado, f: FormData) => {
+    const r = await tentar(acao(antes, f));
+    deuErro.current = !!r && !r.ok;
+    return r;
+  }, null);
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
+  // O React limpa o formulário depois de todo envio. Deu erro: o que a pessoa escreveu fica.
+  useEffect(() => {
+    const form = ref.current;
+    const segurar = (e: Event) => deuErro.current && e.preventDefault();
+    form?.addEventListener("reset", segurar);
+    return () => form?.removeEventListener("reset", segurar);
+  }, []);
   const fechar = useContext(Fechavel);
   useEffect(() => {
     if (!estado) return;
@@ -63,23 +87,36 @@ export function Form({
   );
 }
 
-export function Copiar({ texto, rotulo = "Copiar", className = "btn btn-linha btn-sm" }: { texto: string; rotulo?: string; className?: string }) {
+/** Em http sem localhost o navegador não libera a área de transferência: usa o jeito antigo. */
+export async function copiar(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const a = document.createElement("textarea");
+    a.value = texto;
+    a.style.cssText = "position:fixed;opacity:0";
+    document.body.append(a);
+    a.select();
+    const deu = document.execCommand("copy");
+    a.remove();
+    return deu;
+  }
+}
+
+export function Copiar({ texto, rotulo = tr("Copiar"), className = "btn btn-linha btn-sm" }: { texto: string; rotulo?: string; className?: string }) {
   const [feito, setFeito] = useState(false);
   return (
     <button
       type="button"
       className={className}
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(texto);
-          setFeito(true);
-          setTimeout(() => setFeito(false), 1600);
-        } catch {
-          /* sem permissão de área de transferência */
-        }
+        if (!(await copiar(texto))) return;
+        setFeito(true);
+        setTimeout(() => setFeito(false), 1600);
       }}
     >
-      {feito ? "Copiado" : rotulo}
+      {feito ? tr("Copiado") : rotulo}
     </button>
   );
 }
@@ -97,7 +134,7 @@ export function Atualizar({ segundos = 5 }: { segundos?: number }) {
 }
 
 /** Botão que confirma antes (sem window.confirm): primeiro clique arma, segundo executa. */
-export function Confirmar({ children, className = "btn btn-perigo btn-sm", texto = "Clique de novo para confirmar" }: { children: ReactNode; className?: string; texto?: string }) {
+export function Confirmar({ children, className = "btn btn-perigo btn-sm", texto = tr("Clique de novo para confirmar") }: { children: ReactNode; className?: string; texto?: string }) {
   const [armado, setArmado] = useState(false);
   const { pending } = useFormStatus();
   useEffect(() => {
@@ -118,45 +155,6 @@ export function Confirmar({ children, className = "btn btn-perigo btn-sm", texto
       }}
     >
       {armado ? texto : children}
-    </button>
-  );
-}
-
-export function TrocarTema() {
-  const [tema, setTema] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      const t = localStorage.getItem("garimpo:tema");
-      if (t) {
-        document.documentElement.dataset.tema = t;
-        setTema(t);
-      }
-    } catch {
-      /* sem armazenamento */
-    }
-  }, []);
-  const proximo = tema === "escuro" ? "claro" : tema === "claro" ? null : "escuro";
-  const rotulo = tema === "escuro" ? "Tema escuro" : tema === "claro" ? "Tema claro" : "Tema do sistema";
-  return (
-    <button
-      type="button"
-      className="btn btn-fantasma btn-sm w-full justify-start"
-      onClick={() => {
-        setTema(proximo);
-        try {
-          if (proximo) {
-            localStorage.setItem("garimpo:tema", proximo);
-            document.documentElement.dataset.tema = proximo;
-          } else {
-            localStorage.removeItem("garimpo:tema");
-            delete document.documentElement.dataset.tema;
-          }
-        } catch {
-          /* sem armazenamento */
-        }
-      }}
-    >
-      {rotulo}
     </button>
   );
 }

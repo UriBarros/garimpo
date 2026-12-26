@@ -2,7 +2,6 @@
  * Ogg/Opus sem dependência: é o formato da nota de voz do WhatsApp.
  *
  *   montarOgg(pacotes, canais, preSkip)  pacotes Opus → arquivo .ogg
- *   webmParaOgg(webm)                    gravação do Chrome (WebM/Opus) → .ogg, sem recodificar
  *
  * O Chrome grava em WebM; o Firefox já grava em Ogg. O som (Opus) é o mesmo,
  * só muda a caixa. Por isso dá para trocar a caixa aqui, sem ffmpeg.
@@ -98,61 +97,3 @@ export function montarOgg(pacotes: Uint8Array[], opts: { canais?: number; preSki
   }
   return saida;
 }
-
-// ------------------------------------------------------------------ WebM → Ogg
-
-function vint(b: Uint8Array, pos: number, manterMarca: boolean): { valor: number; tam: number; desconhecido: boolean } | null {
-  const primeiro = b[pos];
-  if (primeiro === undefined || primeiro === 0) return null;
-  let tam = 1;
-  while (tam <= 8 && !(primeiro & (0x80 >> (tam - 1)))) tam++;
-  if (tam > 8 || pos + tam > b.length) return null;
-  let valor = manterMarca ? primeiro : primeiro & (0xff >> tam);
-  let todosUm = valor === (0xff >> tam);
-  for (let i = 1; i < tam; i++) {
-    valor = valor * 256 + b[pos + i];
-    if (b[pos + i] !== 0xff) todosUm = false;
-  }
-  return { valor, tam, desconhecido: !manterMarca && todosUm };
-}
-
-const MESTRES = new Set([0x18538067 /* Segment */, 0x1f43b675 /* Cluster */, 0x1654ae6b /* Tracks */, 0xae /* TrackEntry */, 0xa0 /* BlockGroup */]);
-
-/** Tira os pacotes Opus de um WebM (Chrome/MediaRecorder) e monta o Ogg. */
-export function webmParaOgg(webm: Uint8Array): Uint8Array {
-  const pacotes: Uint8Array[] = [];
-  let privado: Uint8Array | null = null;
-  let canais = 1;
-  let pos = 0;
-  while (pos < webm.length) {
-    const id = vint(webm, pos, true);
-    if (!id) break;
-    const tam = vint(webm, pos + id.tam, false);
-    if (!tam) break;
-    const ini = pos + id.tam + tam.tam;
-    if (MESTRES.has(id.valor)) {
-      pos = ini; // entra no elemento
-      continue;
-    }
-    if (tam.desconhecido) break;
-    const fim = Math.min(webm.length, ini + tam.valor);
-    if (id.valor === 0x63a2) privado = webm.slice(ini, fim); // CodecPrivate = OpusHead
-    else if (id.valor === 0x9f) canais = webm[ini] || 1; // Channels
-    else if (id.valor === 0xa3 || id.valor === 0xa1) {
-      // SimpleBlock / Block: nº da trilha (vint), timecode (2), flags (1), dados
-      const trilha = vint(webm, ini, false);
-      if (trilha) {
-        const dados = ini + trilha.tam + 3;
-        const flags = webm[ini + trilha.tam + 2];
-        if ((flags & 0x06) === 0 && dados < fim) pacotes.push(webm.slice(dados, fim));
-      }
-    }
-    pos = fim;
-  }
-  if (!pacotes.length) throw new Error("Gravação sem áudio Opus.");
-  const cab = privado && new TextDecoder().decode(privado.subarray(0, 8)) === "OpusHead" ? privado : cabecalhoOpus(canais, 312);
-  return montarOgg(pacotes, { cabecalho: cab });
-}
-
-export const ehWebm = (b: Uint8Array) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
-export const ehOgg = (b: Uint8Array) => b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53;

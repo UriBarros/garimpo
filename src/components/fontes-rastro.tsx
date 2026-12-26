@@ -1,12 +1,13 @@
+import { tr } from "@/lib/i18n";
 import { Map as MapaIc, MapPin, Radar, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 /** Cada jeito de achar negócios, com o ícone dele (o mesmo em todo o Garimpo). */
-export const FONTES: Record<string, { nome: string; Ic: LucideIcon; cor: string; como: string }> = {
-  rastro: { nome: "Rastro", Ic: Radar, cor: "#22c55e", como: "Navegador de verdade no Google Maps" },
-  google_places: { nome: "Google Places", Ic: MapPin, cor: "#3b82f6", como: "API oficial do Google" },
-  serper: { nome: "Serper", Ic: Search, cor: "#f59e0b", como: "Resultados do Maps por API" },
-  osm: { nome: "OpenStreetMap", Ic: MapaIc, cor: "#a78bfa", como: "Mapa aberto, grátis" },
+export const FONTES: Record<string, { nome: string; Ic: LucideIcon; cor: string }> = {
+  rastro: { nome: "Rastro", Ic: Radar, cor: "#22c55e" },
+  google_places: { nome: "Google Places", Ic: MapPin, cor: "#3b82f6" },
+  serper: { nome: "Serper", Ic: Search, cor: "#f59e0b" },
+  osm: { nome: "OpenStreetMap", Ic: MapaIc, cor: "#a78bfa" },
 };
 
 export function IconeFonte({ id, tamanho = 14 }: { id: string; tamanho?: number }) {
@@ -20,28 +21,17 @@ export function IconeFonte({ id, tamanho = 14 }: { id: string; tamanho?: number 
   );
 }
 
-/** Fileira das fontes: as ligadas acesas, as outras com o atalho para ligar. */
+/** As fontes de busca: ligada acende, desligada leva para ligar. */
 export function FileiraFontes({ ligadas }: { ligadas: string[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Fontes de busca">
+    <ul className="flex flex-wrap items-center justify-center gap-2" aria-label={tr("Fontes de busca")}>
       {Object.entries(FONTES).map(([id, f]) => {
         const on = ligadas.includes(id);
         return (
           <li key={id}>
-            <Link
-              href={`/conexoes?g=rastro&p=${id}`}
-              className={`flex h-full items-center gap-3 rounded-[14px] border p-3 transition-colors ${on ? "border-linha bg-superficie" : "border-dashed border-linha bg-transparent opacity-70 hover:opacity-100"}`}
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]" style={{ background: on ? `${f.cor}22` : "var(--rebaixo)", color: on ? f.cor : "var(--tinta-3)" }}>
-                <f.Ic className="h-5 w-5" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5 text-[14px] font-semibold">
-                  {f.nome}
-                  <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-ok" : "bg-tinta-3/40"}`} aria-hidden />
-                </span>
-                <span className="block truncate text-[12px] text-tinta-3">{on ? f.como : "Desligada · ligar"}</span>
-              </span>
+            <Link href={`/conexoes?g=rastro&p=${id}`} title={on ? tr("{0}: ligada", f.nome) : tr("Ligar {0}", f.nome)} className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-linha bg-superficie text-tinta" : "border-dashed border-linha-forte text-tinta-2 hover:text-tinta"}`}>
+              <f.Ic className="h-4 w-4" style={on ? { color: f.cor } : undefined} aria-hidden />
+              {on ? f.nome : tr("Ligar {0}", f.nome)}
             </Link>
           </li>
         );

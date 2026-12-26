@@ -12,7 +12,7 @@ export const PUT = rota(async (req) => {
   const d = await corpo(
     req,
     z
-      .object({ id: z.enum(["pausa", "modoTeste", "limiteDia", "espacamento", "horario", "iaPorConversa", "iaPorDia", "iaAtraso", "teto"]), ligado: z.boolean().optional() })
+      .object({ id: z.enum(["aquecimento", "pausa", "modoTeste", "limiteDia", "espacamento", "horario", "iaPorConversa", "iaPorDia", "iaAtraso", "teto"]), ligado: z.boolean().optional() })
       .catchall(z.unknown()),
   );
   const { id, ...resto } = d;

@@ -1,0 +1,37 @@
+/* A conexão do WhatsApp: QR que vira pepita e cai na bateia. Só transform e opacity, para o Safari não sofrer. */
+.cx { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+.cx-cena { position: relative; display: grid; place-items: center; width: 100%; height: 320px; overflow: hidden; border-radius: 28px; background: linear-gradient(light-dark(#cfe5f7, #141736), light-dark(#fbe7bd, #3a2a55)); }
+.cx-qr { position: relative; overflow: hidden; padding: 12px; border-radius: 22px; background: #fff; }
+.cx-qr img { display: block; }
+.cx-qr i { position: absolute; inset: 0 0 auto; height: 64px; background: linear-gradient(transparent, rgba(233, 180, 60, .42)); border-bottom: 2px solid #e9b43c; animation: cx-leitura 2.6s cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.cx-bateia { position: relative; display: grid; place-items: center; margin-top: 90px; border-radius: 50%; cursor: pointer; }
+.cx-bateia:disabled { cursor: default; margin-top: 0; }
+.cx-bateia > span[aria-hidden] { position: absolute; width: 132px; aspect-ratio: 1; border: 2px solid light-dark(#b98313, #f3bd45); border-radius: 50%; opacity: 0; }
+.cx-pepitas { position: absolute; left: 50%; top: 26px; }
+.cx-pepitas i { position: absolute; left: calc(var(--x) * 14px - 6px); top: calc(var(--y) * 14px); width: 13px; height: 13px; border-radius: 2px; background: light-dark(#1b1f27, #f4f2ff); opacity: 0; }
+.cx-texto { display: grid; justify-items: center; gap: 4px; min-height: 28px; font-size: 15px; }
+.cx-texto p { color: var(--tinta-2); }
+.cx-texto strong { font-family: var(--font-display); font-size: 30px; font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+.cx-texto .num { font-size: 17px; }
+.cx-texto svg { width: 38px; height: 38px; padding: 7px; margin-bottom: 4px; border-radius: 50%; background: light-dark(#1d7a45, #57d68d); fill: none; stroke: light-dark(#fff, #0c2416); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-festa .cx-pepitas i { animation: cx-cai 1.15s cubic-bezier(.5, 0, .8, .5) calc(.35s + (8 - var(--y)) * 55ms + var(--s) * 14ms) both; }
+  .is-festa .cx-bateia { animation: cx-pega .85s cubic-bezier(.34, 1.56, .64, 1) 1.55s both; }
+  .is-festa .cx-bateia > span[aria-hidden] { animation: cx-onda 1.3s ease-out 1.75s; }
+  .is-festa .cx-bateia > span[aria-hidden] + span[aria-hidden] { animation-delay: 1.98s; }
+  .is-festa + .cx-texto > * { animation: cx-sobe .5s cubic-bezier(.16, 1, .3, 1) 1.85s both; }
+  .is-festa + .cx-texto > strong { animation-delay: 1.93s; } .is-festa + .cx-texto > .num { animation-delay: 2.01s; }
+  .is-festa + .cx-texto path { animation: cx-risca .4s ease-out 2.1s both; }
+}
+@media (prefers-reduced-motion: reduce) { .cx-qr i { animation: none; opacity: 0; } }
+@keyframes cx-leitura { from { transform: translateY(-64px); } to { transform: translateY(210px); } }
+@keyframes cx-cai {
+  0% { opacity: 1; transform: none; background: light-dark(#1b1f27, #f4f2ff); border-radius: 2px; }
+  22% { opacity: 1; transform: translateY(-9px) rotate(20deg) scale(1.08); background: #e9b43c; border-radius: 5px 7px 4px 6px; }
+  92% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * -8px), calc(182px - var(--y) * 14px)) rotate(calc(var(--s) * 24deg)) scale(.5); background: #ffd766; border-radius: 5px 7px 4px 6px; }
+}
+@keyframes cx-pega { 0% { transform: none; } 32% { transform: translateY(12px) scale(1.12, .88); } 64% { transform: translateY(-14px) scale(.96, 1.06); } 100% { transform: none; } }
+@keyframes cx-onda { from { opacity: .7; transform: scale(.8); } to { opacity: 0; transform: scale(2.3); } }
+@keyframes cx-sobe { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cx-risca { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

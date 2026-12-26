@@ -1,7 +1,9 @@
+import { tipoDeFora, tipoDoTermo } from "@/lib/nichos";
+import { tr } from "@/lib/i18n";
 /**
  * Ícone de cada tipo de negócio, igual no mapa (HTML puro) e nos cartões (React).
  *
- * Desenhos do Lucide (https://lucide.dev), tirados do pacote de ícones do Pagecraft.
+ * Desenhos do Lucide (https://lucide.dev).
  * Licença ISC: Copyright (c) 2026 Lucide Icons and Contributors. Permission to use, copy, modify,
  * and/or distribute this software for any purpose with or without fee is hereby granted, provided
  * that the above copyright notice and this permission notice appear in all copies.
@@ -55,52 +57,55 @@ export type TipoNegocio = { id: string; nome: string; cor: string; icone: string
 
 /** A primeira regra que bate vence: as mais específicas vêm antes (dentista antes de clínica, pizzaria antes de restaurante). */
 const REGRAS: (TipoNegocio & { re: RegExp })[] = [
-  { id: "odonto", nome: "Odontologia", cor: "#38bdf8", icone: "toothbrush", re: /dentist|odonto|ortodon|implante dent/i },
-  { id: "farmacia", nome: "Farm\u00e1cia", cor: "#2dd4bf", icone: "pill", re: /farm[aá]c|drogari|manipula[cç]/i },
-  { id: "saude", nome: "Sa\u00fade", cor: "#22d3ee", icone: "stethoscope", re: /cl[ií]nica|m[eé]dic|sa[uú]de|hospital|laborat|fisiot|psic[oó]l|nutri[cç]|nutricion|fonoaud|dermat|oftalm|pediatr|ginec|cardio|ortoped|terapi/i },
-  { id: "barbearia", nome: "Barbearia", cor: "#facc15", icone: "scissors", re: /barbear|barber/i },
-  { id: "beleza", nome: "Beleza e est\u00e9tica", cor: "#f472b6", icone: "sparkles", re: /sal[aã]o|cabel|est[eé]tica|beleza|manicur|unha|sobrancel|c[ií]lio|maquia|depila|\bspa\b|massag|tatua|tattoo|piercing/i },
-  { id: "pet", nome: "Pet e veterin\u00e1ria", cor: "#4ade80", icone: "paw-print", re: /\bpet|veterin|banho e tosa|ra[cç][aã]o|agropet|canil|gatil/i },
-  { id: "academia", nome: "Academia e esporte", cor: "#c084fc", icone: "dumbbell", re: /academia|fitness|crossfit|pilates|muscula|treino|\bgym\b|lutas?\b|jiu|muay|karat|yoga|nata[cç]|funcional|personal/i },
-  { id: "pizzaria", nome: "Pizzaria", cor: "#fb923c", icone: "pizza", re: /pizz/i },
-  { id: "lanchonete", nome: "Hamburgueria e lanches", cor: "#fb923c", icone: "hamburger", re: /hamb[uú]rg|burger|lanch|hot ?dog|pastel/i },
-  { id: "cafe", nome: "Caf\u00e9", cor: "#d6a76c", icone: "coffee", re: /caf[eé]|cafeteria|coffee/i },
-  { id: "padaria", nome: "Padaria e doces", cor: "#fbbf24", icone: "croissant", re: /padaria|panifica|confeitar|doceria|\bbolos?\b|\bdoces?\b|brigade/i },
-  { id: "sorvete", nome: "Sorvete e a\u00e7a\u00ed", cor: "#f9a8d4", icone: "ice-cream-cone", re: /sorvet|a[cç]a[ií]|gelat|picol/i },
-  { id: "bar", nome: "Bar", cor: "#f59e0b", icone: "beer", re: /\bbar\b|\bpub\b|cervej|chopp|adega|boteco|botequim|tabacaria/i },
-  { id: "restaurante", nome: "Restaurante", cor: "#fb923c", icone: "utensils-crossed", re: /restaurante|churrasc|sushi|japon|bistr|comida|marmit|self.?service|cozinha|espetinho|food|delivery|pastelaria|culin[aá]ria/i },
-  { id: "mercado", nome: "Mercado", cor: "#a3e635", icone: "shopping-cart", re: /mercado|mercearia|hortifr|sacol[aã]o|a[cç]ougue|emp[oó]rio|conveni[eê]ncia|distribuidora/i },
-  { id: "lavajato", nome: "Lava-jato", cor: "#7dd3fc", icone: "droplets", re: /lava.?jato|lava.?r[aá]pido|lavagem|est[eé]tica automot|polimento/i },
-  { id: "auto", nome: "Oficina e autope\u00e7as", cor: "#94a3b8", icone: "wrench", re: /mec[aâ]nic|auto ?pe[cç]|oficina|funilar|pneu|borrachar|auto ?center|retifica|escapamento|ve[ií]culo|automotiv|moto/i },
-  { id: "construcao", nome: "Constru\u00e7\u00e3o e reforma", cor: "#fdba74", icone: "hammer", re: /constru|marcenar|serralher|vidra[cç]|eletricist|encanad|reforma|pintor|pintura|arquitet|engenh|gesso|drywall|madeireira|ferragen/i },
-  { id: "moda", nome: "Moda e cal\u00e7ados", cor: "#e879f9", icone: "shirt", re: /roupa|moda|boutique|cal[cç]ad|vestu[aá]r|confec|lingerie|brech[oó]|sapat|costur/i },
-  { id: "otica", nome: "\u00d3tica", cor: "#93c5fd", icone: "glasses", re: /[oó]tica|[oó]culos/i },
-  { id: "joias", nome: "Joias e rel\u00f3gios", cor: "#67e8f9", icone: "gem", re: /joalh|\bjoias?\b|relojoar|semijoia|bijuter/i },
-  { id: "flores", nome: "Floricultura", cor: "#f472b6", icone: "flower-2", re: /flor(es|icultura)|paisagis|jardinag/i },
-  { id: "creche", nome: "Creche e infantil", cor: "#fda4af", icone: "baby", re: /creche|ber[cç][aá]rio|infantil|brinquedo/i },
-  { id: "escola", nome: "Escola e cursos", cor: "#60a5fa", icone: "graduation-cap", re: /escola|curso|idioma|ingl[eê]s|faculdade|col[eé]gio|refor[cç]o|autoescola|auto escola|ensino|educa/i },
-  { id: "igreja", nome: "Igreja", cor: "#cbd5e1", icone: "church", re: /igreja|templo|par[oó]quia|minist[eé]rio/i },
-  { id: "hotel", nome: "Hospedagem", cor: "#818cf8", icone: "bed", re: /hotel|pousada|hostel|motel|hospedagem/i },
-  { id: "advocacia", nome: "Advocacia", cor: "#60a5fa", icone: "scale", re: /advoc|advog|jur[ií]dic/i },
-  { id: "contabilidade", nome: "Contabilidade", cor: "#60a5fa", icone: "calculator", re: /contab|contador/i },
-  { id: "imobiliaria", nome: "Imobili\u00e1ria", cor: "#60a5fa", icone: "key", re: /imobili|corretor|im[oó]veis/i },
-  { id: "foto", nome: "Foto e v\u00eddeo", cor: "#a78bfa", icone: "camera", re: /fot[oó]gra|filmag|\bfoto\b|v[ií]deo/i },
-  { id: "grafica", nome: "Gr\u00e1fica", cor: "#a78bfa", icone: "printer", re: /gr[aá]fica|impress|copiadora|xerox|personaliza/i },
-  { id: "eletronicos", nome: "Celular e inform\u00e1tica", cor: "#7dd3fc", icone: "smartphone", re: /celular|inform[aá]tic|assist[eê]ncia t[eé]cnica|eletr[oô]nic|computador|notebook|games?\b/i },
-  { id: "posto", nome: "Posto", cor: "#fca5a5", icone: "fuel", re: /posto|combust/i },
-  { id: "moveis", nome: "M\u00f3veis e decora\u00e7\u00e3o", cor: "#fcd34d", icone: "sofa", re: /m[oó]veis|decora|colch[aã]o|estofad|planejad/i },
-  { id: "transporte", nome: "Transporte e entregas", cor: "#94a3b8", icone: "truck", re: /transport|mudan[cç]|frete|log[ií]stic|entrega|motoboy|guincho/i },
-  { id: "eventos", nome: "Festas e eventos", cor: "#f0abfc", icone: "party-popper", re: /festa|evento|buffet|cerimonial|decora[cç][aã]o de festa|casamento/i },
-  { id: "escritorio", nome: "Escrit\u00f3rio e servi\u00e7os", cor: "#60a5fa", icone: "briefcase", re: /escrit[oó]rio|consult|ag[eê]ncia|marketing|seguro|despachante|cart[oó]rio/i },
+  { id: "odonto", get nome() { return tr("Odontologia"); }, cor: "#38bdf8", icone: "toothbrush", re: /dentist|odonto|ortodon|implante dent/i },
+  { id: "farmacia", get nome() { return tr("Farmácia"); }, cor: "#2dd4bf", icone: "pill", re: /farm[aá]c|drogari|manipula[cç]/i },
+  { id: "saude", get nome() { return tr("Saúde"); }, cor: "#22d3ee", icone: "stethoscope", re: /cl[ií]nica|m[eé]dic|sa[uú]de|hospital|laborat|fisiot|psic[oó]l|nutri[cç]|nutricion|fonoaud|dermat|oftalm|pediatr|ginec|cardio|ortoped|terapi/i },
+  { id: "barbearia", get nome() { return tr("Barbearia"); }, cor: "#facc15", icone: "scissors", re: /barbear|barber/i },
+  { id: "beleza", get nome() { return tr("Beleza e estética"); }, cor: "#f472b6", icone: "sparkles", re: /sal[aã]o|cabel|est[eé]tica|beleza|manicur|unha|sobrancel|c[ií]lio|maquia|depila|\bspa\b|massag|tatua|tattoo|piercing/i },
+  { id: "pet", get nome() { return tr("Pet e veterinária"); }, cor: "#4ade80", icone: "paw-print", re: /\bpet|veterin|banho e tosa|ra[cç][aã]o|agropet|canil|gatil/i },
+  { id: "academia", get nome() { return tr("Academia e esporte"); }, cor: "#c084fc", icone: "dumbbell", re: /academia|fitness|crossfit|pilates|muscula|treino|\bgym\b|lutas?\b|jiu|muay|karat|yoga|nata[cç]|funcional|personal/i },
+  { id: "pizzaria", get nome() { return tr("Pizzaria"); }, cor: "#fb923c", icone: "pizza", re: /pizz/i },
+  { id: "lanchonete", get nome() { return tr("Hamburgueria e lanches"); }, cor: "#fb923c", icone: "hamburger", re: /hamb[uú]rg|burger|lanch|hot ?dog|pastel/i },
+  { id: "cafe", get nome() { return tr("Café"); }, cor: "#d6a76c", icone: "coffee", re: /caf[eé]|cafeteria|coffee/i },
+  { id: "padaria", get nome() { return tr("Padaria e doces"); }, cor: "#fbbf24", icone: "croissant", re: /padaria|panifica|confeitar|doceria|\bbolos?\b|\bdoces?\b|brigade/i },
+  { id: "sorvete", get nome() { return tr("Sorvete e açaí"); }, cor: "#f9a8d4", icone: "ice-cream-cone", re: /sorvet|a[cç]a[ií]|gelat|picol/i },
+  { id: "bar", get nome() { return tr("Bar"); }, cor: "#f59e0b", icone: "beer", re: /\bbar\b|\bpub\b|cervej|chopp|adega|boteco|botequim|tabacaria/i },
+  { id: "restaurante", get nome() { return tr("Restaurante"); }, cor: "#fb923c", icone: "utensils-crossed", re: /restaurante|churrasc|sushi|japon|bistr|comida|marmit|self.?service|cozinha|espetinho|food|delivery|pastelaria|culin[aá]ria/i },
+  { id: "mercado", get nome() { return tr("Mercado"); }, cor: "#a3e635", icone: "shopping-cart", re: /mercado|mercearia|hortifr|sacol[aã]o|a[cç]ougue|emp[oó]rio|conveni[eê]ncia|distribuidora/i },
+  { id: "lavajato", get nome() { return tr("Lava-jato"); }, cor: "#7dd3fc", icone: "droplets", re: /lava.?jato|lava.?r[aá]pido|lavagem|est[eé]tica automot|polimento/i },
+  { id: "auto", get nome() { return tr("Oficina e autopeças"); }, cor: "#94a3b8", icone: "wrench", re: /mec[aâ]nic|auto ?pe[cç]|oficina|funilar|pneu|borrachar|auto ?center|retifica|escapamento|ve[ií]culo|automotiv|moto/i },
+  { id: "construcao", get nome() { return tr("Construção e reforma"); }, cor: "#fdba74", icone: "hammer", re: /constru|marcenar|serralher|vidra[cç]|eletricist|encanad|reforma|pintor|pintura|arquitet|engenh|gesso|drywall|madeireira|ferragen/i },
+  { id: "moda", get nome() { return tr("Moda e calçados"); }, cor: "#e879f9", icone: "shirt", re: /roupa|moda|boutique|cal[cç]ad|vestu[aá]r|confec|lingerie|brech[oó]|sapat|costur/i },
+  { id: "otica", get nome() { return tr("Ótica"); }, cor: "#93c5fd", icone: "glasses", re: /[oó]tica|[oó]culos/i },
+  { id: "joias", get nome() { return tr("Joias e relógios"); }, cor: "#67e8f9", icone: "gem", re: /joalh|\bjoias?\b|relojoar|semijoia|bijuter/i },
+  { id: "flores", get nome() { return tr("Floricultura"); }, cor: "#f472b6", icone: "flower-2", re: /flor(es|icultura)|paisagis|jardinag/i },
+  { id: "creche", get nome() { return tr("Creche e infantil"); }, cor: "#fda4af", icone: "baby", re: /creche|ber[cç][aá]rio|infantil|brinquedo/i },
+  { id: "escola", get nome() { return tr("Escola e cursos"); }, cor: "#60a5fa", icone: "graduation-cap", re: /escola|curso|idioma|ingl[eê]s|faculdade|col[eé]gio|refor[cç]o|autoescola|auto escola|ensino|educa/i },
+  { id: "igreja", get nome() { return tr("Igreja"); }, cor: "#cbd5e1", icone: "church", re: /igreja|templo|par[oó]quia|minist[eé]rio/i },
+  { id: "hotel", get nome() { return tr("Hospedagem"); }, cor: "#818cf8", icone: "bed", re: /hotel|pousada|hostel|motel|hospedagem/i },
+  { id: "advocacia", get nome() { return tr("Advocacia"); }, cor: "#60a5fa", icone: "scale", re: /advoc|advog|jur[ií]dic/i },
+  { id: "contabilidade", get nome() { return tr("Contabilidade"); }, cor: "#60a5fa", icone: "calculator", re: /contab|contador/i },
+  { id: "imobiliaria", get nome() { return tr("Imobiliária"); }, cor: "#60a5fa", icone: "key", re: /imobili|corretor|im[oó]veis/i },
+  { id: "foto", get nome() { return tr("Foto e vídeo"); }, cor: "#a78bfa", icone: "camera", re: /fot[oó]gra|filmag|\bfoto\b|v[ií]deo/i },
+  { id: "grafica", get nome() { return tr("Gráfica"); }, cor: "#a78bfa", icone: "printer", re: /gr[aá]fica|impress|copiadora|xerox|personaliza/i },
+  { id: "eletronicos", get nome() { return tr("Celular e informática"); }, cor: "#7dd3fc", icone: "smartphone", re: /celular|inform[aá]tic|assist[eê]ncia t[eé]cnica|eletr[oô]nic|computador|notebook|games?\b/i },
+  { id: "posto", get nome() { return tr("Posto"); }, cor: "#fca5a5", icone: "fuel", re: /posto|combust/i },
+  { id: "moveis", get nome() { return tr("Móveis e decoração"); }, cor: "#fcd34d", icone: "sofa", re: /m[oó]veis|decora|colch[aã]o|estofad|planejad/i },
+  { id: "transporte", get nome() { return tr("Transporte e entregas"); }, cor: "#94a3b8", icone: "truck", re: /transport|mudan[cç]|frete|log[ií]stic|entrega|motoboy|guincho/i },
+  { id: "eventos", get nome() { return tr("Festas e eventos"); }, cor: "#f0abfc", icone: "party-popper", re: /festa|evento|buffet|cerimonial|decora[cç][aã]o de festa|casamento/i },
+  { id: "escritorio", get nome() { return tr("Escritório e serviços"); }, cor: "#60a5fa", icone: "briefcase", re: /escrit[oó]rio|consult|ag[eê]ncia|marketing|seguro|despachante|cart[oó]rio/i },
 ]
 
-export const NEGOCIO_LOCAL: TipoNegocio = { id: "outro", nome: "Negócio local", cor: "#e2e8f0", icone: "store" };
+export const NEGOCIO_LOCAL: TipoNegocio = { id: "outro", get nome() { return tr("Negócio local"); }, cor: "#e2e8f0", icone: "store" };
 
 /** Tipo pelo que o Maps diz da categoria; se não der, pelo nome (ex.: "Barbearia do Zé" sem categoria). */
 export function tipoDoNegocio(categoria?: string | null, nome?: string | null): TipoNegocio {
   for (const texto of [categoria, nome]) {
     if (!texto) continue;
-    const r = REGRAS.find((x) => x.re.test(texto));
+    const fora = tipoDeFora(texto);
+    // A clínica de estética e o nutricionista têm nicho próprio, mas dividem o ícone.
+    const id = fora && ({ estetica: "beleza", nutricao: "saude" }[fora] ?? fora);
+    const r = (tipoDoTermo(texto) && REGRAS.find((x) => x.id === id)) || REGRAS.find((x) => x.re.test(texto)) || REGRAS.find((x) => x.id === id);
     if (r) return { id: r.id, nome: r.nome, cor: r.cor, icone: r.icone };
   }
   return NEGOCIO_LOCAL;

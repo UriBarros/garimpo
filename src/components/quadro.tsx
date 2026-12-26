@@ -1,23 +1,30 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
 import { moverCartao } from "@/acoes/operacao";
 import { Avatar } from "@/components/ui";
+import { Foguinho } from "@/components/foguinho";
+import { rotuloMidia } from "@/components/whatsapp";
 import { ETAPAS } from "@/lib/etapas";
+import type { Interesse } from "@/lib/interesse";
 
-export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null };
+export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null; interesse: Interesse | null };
 
 /** Esteira: arrasta o cartão entre colunas (no celular, troca pela lista de etapas). */
 export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
+  const router = useRouter();
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
-  const COR: Record<string, string> = { ENCONTRADO: "var(--tinta-3)", PREVIA_PRONTA: "var(--info)", CONTATADO: "var(--alerta)", RESPONDEU: "var(--acao)", FECHADO: "var(--ok)", DESCARTADO: "var(--erro)" };
 
   const soltar = (id: string, etapa: string) => {
     if (lista.find((c) => c.id === id)?.etapa === etapa) return;
+    // Fechou: pergunta por quanto. Sem o valor, a venda não entraria nos números.
+    if (etapa === "FECHADO") return router.push(`/negocios/${id}?fechar=1`);
     iniciar(async () => {
       mover({ id, etapa });
       await moverCartao(id, etapa);
@@ -25,8 +32,8 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   };
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8">
-      <div className="escalonado grid min-w-[1080px] grid-cols-6 gap-3">
+    <div className="es-rola">
+      <div className="es-faixa">
         {ETAPAS.map((e) => {
           const daqui = lista.filter((c) => c.etapa === e.id);
           return (
@@ -37,59 +44,45 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
                 ev.preventDefault();
                 setSobre(e.id);
               }}
-              onDragLeave={() => setSobre((s) => (s === e.id ? null : s))}
+              onDragLeave={(ev) => !ev.currentTarget.contains(ev.relatedTarget as Node) && setSobre((s) => (s === e.id ? null : s))}
               onDrop={(ev) => {
                 ev.preventDefault();
                 setSobre(null);
                 soltar(ev.dataTransfer.getData("text/plain"), e.id);
               }}
-              className={`hachura hachura-cheia flex min-h-[64vh] flex-col rounded-[16px] border p-2.5 transition-colors ${sobre === e.id ? "border-acao bg-acao-suave" : "border-transparent bg-rebaixo/60"}`}
+              className={`es-col is-${e.id} ${sobre === e.id ? "is-alvo" : ""}`}
             >
-              <header className="flex items-center justify-between px-1.5 pb-3 pt-1.5">
-                <h2 className="flex items-center gap-2 text-[14px]">
-                  <span className="h-2 w-2 rounded-full" style={{ background: COR[e.id] }} />
-                  {e.nome}
-                </h2>
-                <span className="num rounded-full bg-superficie px-2 text-[12px] leading-5 text-tinta-2">{daqui.length}</span>
+              <header>
+                <h2>{e.nome}</h2>
+                <strong>{daqui.length}</strong>
+                <i className="es-no" aria-hidden />
               </header>
-              <ol className="flex flex-col gap-2">
-                {daqui.map((c) => (
-                  <li
-                    key={c.id}
-                    draggable
-                    onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)}
-                    className="group cursor-grab rounded-[12px] border border-linha bg-superficie p-3 shadow-[var(--sombra)] transition-shadow hover:shadow-[var(--sombra-alta)] active:cursor-grabbing"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <Avatar nome={c.nome} tamanho={28} />
-                      <div className="min-w-0">
-                        <Link href={`/negocios/${c.id}`} className="block text-[14px] font-semibold leading-snug hover:underline">
-                          {c.nome}
-                        </Link>
-                        {c.cidade && <p className="text-[12px] text-tinta-3">{c.cidade}</p>}
+              {daqui.length > 0 && (
+                <ol>
+                  {daqui.map((c) => (
+                    <li key={c.id} draggable onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)} className={`es-cartao ${c.interesse && c.interesse.nivel >= 2 ? "is-quente" : ""}`}>
+                      <div className="es-cima">
+                        <Avatar nome={c.nome} tamanho={30} />
+                        {c.interesse && <Foguinho interesse={c.interesse} soIcone />}
+                        <span>{c.quando}</span>
                       </div>
-                    </div>
-                    {c.valor && <p className="num mt-1 text-[13px] text-ok">{c.valor}</p>}
-                    {c.alerta && <p className="mt-1 text-[12px] text-alerta">{c.alerta}</p>}
-                    {c.ultimo && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-tinta-2">{c.ultimo}</p>}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="whitespace-nowrap text-[11px] text-tinta-3">{c.quando}</span>
-                      <select
-                        aria-label="Mover para"
-                        value={c.etapa}
-                        onChange={(ev) => soltar(c.id, ev.target.value)}
-                        className="max-w-[110px] rounded border border-linha bg-superficie px-1 py-0.5 text-[11px] text-tinta-2 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
-                      >
+                      <Link href={`/negocios/${c.id}`} draggable={false}>
+                        {c.nome}
+                      </Link>
+                      {c.cidade && <small>{c.cidade}</small>}
+                      {c.valor && <strong className="text-ok">{c.valor}</strong>}
+                      {c.alerta ? <p className="text-alerta">{c.alerta}</p> : c.ultimo && <p>{rotuloMidia(c.ultimo)?.nome ?? c.ultimo}</p>}
+                      <select aria-label={tr("Mover {0} para", c.nome)} value={c.etapa} onChange={(ev) => soltar(c.id, ev.target.value)}>
                         {ETAPAS.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.nome}
                           </option>
                         ))}
                       </select>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </section>
           );
         })}

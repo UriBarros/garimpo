@@ -4,12 +4,13 @@ import { validateAvatar, type AvatarDefinition } from "open-bot-avatar";
 import { mountAvatar, type MountedAvatar } from "open-bot-avatar/dom";
 import { useEffect, useRef } from "react";
 
-import definicao from "../../marca/mascote.json";
+import definicao from "@/lib/mascote.json";
 
 /**
  * O mascote do Garimpo: uma bateia de ouro com olhos, feita com o Open Bot
- * Avatar (github.com/DominikScholz/open-bot-avatar). Pisca, olha para o
- * mouse e muda de humor conforme o que o sistema está fazendo.
+ * Avatar (github.com/DominikScholz/open-bot-avatar). Fica parada (uma imagem) e
+ * ganha vida com o mouse em cima; `vivo` é só para quando o sistema está trabalhando,
+ * porque ela viva redesenha a cada quadro.
  */
 
 const validada = validateAvatar(definicao);
@@ -24,6 +25,7 @@ export function Mascote({
   humor = "neutral",
   seguir = true,
   ladrilho = false,
+  vivo = false,
   className = "",
 }: {
   tamanho?: number;
@@ -32,6 +34,8 @@ export function Mascote({
   seguir?: boolean;
   /** Dentro do quadrado grafite, como na logo. */
   ladrilho?: boolean;
+  /** Animada o tempo todo, e não só com o mouse em cima. */
+  vivo?: boolean;
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -39,7 +43,7 @@ export function Mascote({
 
   useEffect(() => {
     if (!host.current) return;
-    avatar.current = mountAvatar(host.current, { definition: BATEIA, color: OURO, eyeColor: "#151515", followPointer: seguir, state: estado, mood: humor, depth: 7, label: "" });
+    avatar.current = mountAvatar(host.current, { definition: BATEIA, color: OURO, eyeColor: "#151515", followPointer: seguir, state: estado, mood: humor, depth: 7, label: "", still: !vivo });
     return () => {
       avatar.current?.destroy();
       avatar.current = null;
@@ -51,10 +55,13 @@ export function Mascote({
     avatar.current?.update({ state: estado, mood: humor, followPointer: seguir });
   }, [estado, humor, seguir]);
 
+  const acordar = (sim: boolean) => !vivo && avatar.current?.update({ still: !sim });
+  const mouse = { onPointerEnter: () => acordar(true), onPointerLeave: () => acordar(false) };
   const miolo = <div ref={host} style={{ width: ladrilho ? tamanho * 0.86 : tamanho, aspectRatio: "1" }} aria-hidden />;
-  if (!ladrilho) return <span className={`inline-grid shrink-0 place-items-center ${className}`}>{miolo}</span>;
+  if (!ladrilho) return <span {...mouse} className={`inline-grid shrink-0 place-items-center ${className}`}>{miolo}</span>;
   return (
     <span
+      {...mouse}
       className={`inline-grid shrink-0 place-items-center bg-[linear-gradient(135deg,#2b313b,#0f1217)] ${className}`}
       style={{ width: tamanho, height: tamanho, borderRadius: tamanho * 0.26 }}
     >

@@ -1,4 +1,9 @@
+import { idiomaDoCliente } from "@/lib/cliente-pais";
+import { tr, tradutor } from "@/lib/i18n";
 import "server-only";
+
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 import { blake3Hex } from "@/lib/blake3";
 import { enderecoPublico, integracao } from "@/lib/config";
@@ -47,7 +52,7 @@ async function garantirProjeto(cfg: Cfg) {
   if (r.corpo.success) return r.corpo.result;
   if (r.status !== 404) throw new CloudflareErro(erroDe(r.corpo, r.status));
   const c = await chamar<{ name: string; subdomain: string }>(cfg, `/accounts/${cfg.accountId}/pages/projects`, { method: "POST", body: JSON.stringify({ name: cfg.projeto, production_branch: "main" }) });
-  if (!c.corpo.success) throw new CloudflareErro(`Não consegui criar o projeto "${cfg.projeto}": ${erroDe(c.corpo, c.status)}`);
+  if (!c.corpo.success) throw new CloudflareErro(tr("Não consegui criar o projeto \"{0}\": {1}", cfg.projeto, erroDe(c.corpo, c.status)));
   return c.corpo.result;
 }
 
@@ -121,20 +126,34 @@ async function pixelDeVisita(slug: string) {
   return scriptRastreio(`${base}/p/${encodeURIComponent(slug)}/evento`, "cloudflare") + `<img src="${base}/p/${encodeURIComponent(slug)}/visita" alt="" width="1" height="1" style="position:absolute;left:-9999px" referrerpolicy="no-referrer-when-downgrade">`;
 }
 
+const TIPO: Record<string, string> = { webp: "image/webp", woff2: "font/woff2", jpg: "image/jpeg", png: "image/png", svg: "image/svg+xml" };
+
+/** Fotos e fontes dos modelos prontos que a página usa: sem elas no deploy, a prévia no Cloudflare saía sem imagem. */
+async function arquivosDaPagina(html: string): Promise<Arquivo[]> {
+  const caminhos = [...new Set([...html.matchAll(/["'(\s,]\/(modelos\/[a-z0-9-]+\/[a-z0-9-]+\.(?:webp|woff2|jpg|png|svg))/gi)].map((m) => m[1]))];
+  const lidos = await Promise.all(
+    caminhos.map(async (c): Promise<Arquivo[]> => {
+      const conteudo = await readFile(path.join(process.cwd(), "public", c)).catch(() => null);
+      return conteudo ? [{ caminho: c, conteudo, tipo: TIPO[c.split(".").pop()!.toLowerCase()] }] : [];
+    }),
+  );
+  return lidos.flat();
+}
+
 /** Publica (ou republica) uma prévia no Cloudflare Pages e guarda o endereço. */
 export async function publicarPrevia(previaId: string): Promise<{ link: string }> {
   const cfg = await configPages();
-  if (!cfg) throw new CloudflareErro("Ligue o Cloudflare Pages em Conexões → Publicação.");
+  if (!cfg) throw new CloudflareErro(tr("Ligue o Cloudflare Pages em Conexões → Publicação."));
   const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, negocio: { select: { nome: true } } } });
-  if (!p) throw new CloudflareErro("Prévia não encontrada.");
+  if (!p) throw new CloudflareErro(tr("Prévia não encontrada."));
   const html = await renderizarPrevia(p.slug, false);
-  if (html === null || html === "expirada") throw new CloudflareErro("Essa prévia está expirada ou descartada: gere outra para publicar.");
+  if (html === null || html === "expirada") throw new CloudflareErro(tr("Essa prévia está expirada ou descartada: gere outra para publicar."));
   const pixel = await pixelDeVisita(p.slug);
   const final = pixel ? comRastreio(html, pixel) : html;
   const link = await publicar(
     cfg,
     branchDoSlug(p.slug),
-    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }],
+    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }, ...(await arquivosDaPagina(final))],
     `Prévia de ${p.negocio.nome}`,
     "/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n",
   );
@@ -145,10 +164,18 @@ export async function publicarPrevia(previaId: string): Promise<{ link: string }
 /** Troca a prévia publicada por um aviso de "fora do ar" (expirada ou descartada). */
 export async function tirarPreviaDoAr(previaId: string) {
   const cfg = await configPages();
-  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, linkPublico: true } });
+  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, linkPublico: true, negocio: { select: { pais: true, whatsapp: true } } } });
   if (!cfg || !p?.linkPublico) return;
-  await publicar(cfg, branchDoSlug(p.slug), [{ caminho: "index.html", conteudo: paginaSimples("Prévia fora do ar", "Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), tipo: "text/html" }], "Prévia retirada");
-  await db.previa.update({ where: { id: p.id }, data: { publicadaEm: null } });
+  const idioma = idiomaDoCliente(p.negocio);
+  const t = tradutor(idioma);
+  await publicar(cfg, branchDoSlug(p.slug), [{ caminho: "index.html", conteudo: paginaSimples(t("Prévia fora do ar"), t("Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), idioma), tipo: "text/html" }], "Prévia retirada");
+  await db.previa.update({ where: { id: p.id }, data: { linkPublico: null } });
+}
+
+/** Página vencida sai do ar lá também. Poucas por vez: cada uma é uma publicação. */
+export async function tirarVencidas(agora = new Date()) {
+  if (!(await configPages())) return;
+  for (const p of await db.previa.findMany({ where: { linkPublico: { not: null }, expiraEm: { lt: agora } }, select: { id: true }, take: 5 })) await tirarPreviaDoAr(p.id);
 }
 
 /** Link que vai para o cliente: o do Cloudflare quando houver, senão o do painel. */
@@ -159,13 +186,13 @@ export async function linkParaCliente(p: { slug: string; linkPublico?: string | 
 /** Teste da conexão: confere o token e o acesso aos projetos, sem publicar nada. */
 export async function testarPages(): Promise<{ ok: boolean; mensagem: string }> {
   const cfg = await configPages();
-  if (!cfg) return { ok: false, mensagem: "Preencha o Account ID e o API token." };
+  if (!cfg) return { ok: false, mensagem: tr("Preencha o Account ID e o API token.") };
   const r = await chamar<{ name: string; subdomain: string }>(cfg, `/accounts/${cfg.accountId}/pages/projects/${cfg.projeto}`);
-  if (r.corpo.success) return { ok: true, mensagem: `Conectado. As prévias vão para *.${r.corpo.result.subdomain}.` };
+  if (r.corpo.success) return { ok: true, mensagem: tr("Conectado. As prévias vão para *.{0}.", r.corpo.result.subdomain) };
   if (r.status === 404) {
     const lista = await chamar<unknown[]>(cfg, `/accounts/${cfg.accountId}/pages/projects`);
-    if (lista.corpo.success) return { ok: true, mensagem: `Conectado. O projeto "${cfg.projeto}" ainda não existe: é criado na primeira publicação (${cfg.projeto}.pages.dev).` };
+    if (lista.corpo.success) return { ok: true, mensagem: tr("Conectado. O projeto \"{0}\" ainda não existe: é criado na primeira publicação ({1}.pages.dev).", cfg.projeto, cfg.projeto) };
     return { ok: false, mensagem: erroDe(lista.corpo, lista.status) };
   }
-  return { ok: false, mensagem: r.status === 403 || r.status === 401 ? "O Cloudflare recusou o token: ele precisa da permissão Cloudflare Pages → Edit nesta conta." : erroDe(r.corpo, r.status) };
+  return { ok: false, mensagem: r.status === 403 || r.status === 401 ? tr("O Cloudflare recusou o token: ele precisa da permissão Cloudflare Pages → Edit nesta conta.") : erroDe(r.corpo, r.status) };
 }

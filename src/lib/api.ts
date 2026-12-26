@@ -1,8 +1,10 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { podeNoTrabalho } from "@/lib/catalogo-api";
 import { aleatorio, sha256 } from "@/lib/cripto";
 import { db } from "@/lib/db";
 import { usuarioAtual } from "@/lib/sessao";
@@ -13,15 +15,16 @@ import { usuarioAtual } from "@/lib/sessao";
  * { ok: true, ...dados } ou { ok: false, erro, mensagem }.
  */
 
-export type Quem = { tipo: "chave"; chaveId: string; nome: string } | { tipo: "painel"; nome: string };
+export type NivelChave = "TUDO" | "TRABALHO";
+export type Quem = { tipo: "chave"; chaveId: string; nome: string; nivel: NivelChave } | { tipo: "painel"; nome: string };
 
 export const ok = (dados: Record<string, unknown> = {}, status = 200) => NextResponse.json({ ok: true, ...dados }, { status });
 export const erro = (status: number, codigo: string, mensagem: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ ok: false, erro: codigo, mensagem, ...extra }, { status });
 
-export async function novaChave(nome: string) {
+export async function novaChave(nome: string, nivel: NivelChave) {
   const segredo = `gar_${aleatorio(24).replace(/[^A-Za-z0-9]/g, "")}`;
-  const c = await db.chaveApi.create({ data: { nome: nome.slice(0, 60), prefixo: segredo.slice(0, 10), hash: sha256(segredo) } });
+  const c = await db.chaveApi.create({ data: { nome: nome.slice(0, 60), prefixo: segredo.slice(0, 10), hash: sha256(segredo), nivel } });
   return { id: c.id, nome: c.nome, chave: segredo };
 }
 
@@ -32,7 +35,7 @@ async function identificar(req: Request): Promise<Quem | null> {
     const c = await db.chaveApi.findUnique({ where: { hash: sha256(m[1]) } });
     if (!c || !c.ativa) return null;
     void db.chaveApi.update({ where: { id: c.id }, data: { ultimoUsoEm: new Date(), chamadas: { increment: 1 } } }).catch(() => null);
-    return { tipo: "chave", chaveId: c.id, nome: c.nome };
+    return { tipo: "chave", chaveId: c.id, nome: c.nome, nivel: c.nivel === "TUDO" ? "TUDO" : "TRABALHO" };
   }
   const u = await usuarioAtual();
   return u ? { tipo: "painel", nome: u.nome } : null;
@@ -41,19 +44,25 @@ async function identificar(req: Request): Promise<Quem | null> {
 /** Autor dos eventos: a chave aparece com o nome dela (ex.: "Claude Code"). */
 export const autorDe = (q: Quem) => (q.tipo === "chave" ? { agente: "AGENTE", agenteNome: q.nome } : { agente: "VOCE", agenteNome: q.nome });
 
+/** Só o dono, no painel, ou uma chave que manda em tudo. */
+export function exigirTudo(q: Quem) {
+  if (q.tipo === "chave" && q.nivel !== "TUDO") throw new ErroApi(403, "so_o_dono", tr("Esta chave só trabalha: isto quem faz é o dono, no painel."));
+}
+
 type Ctx<P> = { params: Promise<P> };
 
 export function rota<P = Record<string, string>>(fn: (req: Request, quem: Quem, params: P) => Promise<Response>) {
   return async (req: Request, ctx: Ctx<P>) => {
     const quem = await identificar(req);
-    if (!quem) return erro(401, "nao_autorizado", "Mande Authorization: Bearer gar_… (crie a chave no painel em API).", {});
+    if (!quem) return erro(401, "nao_autorizado", tr("Mande Authorization: Bearer gar_… (crie a chave no painel em API)."), {});
     try {
+      if (!podeNoTrabalho(req.method, new URL(req.url).pathname)) exigirTudo(quem);
       return await fn(req, quem, await ctx.params);
     } catch (e) {
       if (e instanceof ErroApi) return erro(e.status, e.codigo, e.message, e.extra);
-      if (e instanceof z.ZodError) return erro(400, "parametros_invalidos", "Parâmetros inválidos.", { problemas: e.issues.map((i) => ({ campo: i.path.join("."), mensagem: i.message })) });
+      if (e instanceof z.ZodError) return erro(400, "parametros_invalidos", tr("Parâmetros inválidos."), { problemas: e.issues.map((i) => ({ campo: i.path.join("."), mensagem: i.message })) });
       console.error("[api]", e);
-      return erro(500, "erro_interno", e instanceof Error ? e.message : "Erro interno.");
+      return erro(500, "erro_interno", e instanceof Error ? e.message : tr("Erro interno."));
     }
   };
 }
@@ -74,7 +83,7 @@ export async function corpo<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
   try {
     dado = await req.json();
   } catch {
-    throw new ErroApi(400, "json_invalido", "O corpo precisa ser JSON.");
+    throw new ErroApi(400, "json_invalido", tr("O corpo precisa ser JSON."));
   }
   return schema.parse(dado);
 }

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { paginaSimples, respostaHtmlIsolada } from "@/lib/html-seguro";
 import { renderizarPrevia } from "@/lib/previas";
 import { comRastreio, scriptRastreio } from "@/lib/rastreamento";
@@ -11,7 +12,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
   // Quem está logado no painel não conta visita nem entra no rastreamento.
   const visitante = !(await usuarioAtual());
   const html = await renderizarPrevia(slug, visitante);
-  if (html === null) return respostaHtmlIsolada(paginaSimples("Página não encontrada", "Este link não existe ou foi retirado."), 404);
-  if (html === "expirada") return respostaHtmlIsolada(paginaSimples("Prévia expirada", "Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), 410);
+  if (html === null) return respostaHtmlIsolada(paginaSimples(tr("Página não encontrada"), tr("Este link não existe ou foi retirado.")), 404);
+  if (html === "expirada") return respostaHtmlIsolada(paginaSimples(tr("Prévia expirada"), tr("Esta prévia ficou no ar pelo tempo combinado. Peça um link novo.")), 410);
   return respostaHtmlIsolada(visitante ? comRastreio(html, scriptRastreio(`/p/${encodeURIComponent(slug)}/evento`, "painel")) : html);
 }

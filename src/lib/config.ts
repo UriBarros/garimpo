@@ -1,5 +1,6 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
-import { OFERTA_PADRAO, type Oferta } from "@/lib/oferta";
+import { ehTipoOferta, OFERTA_PADRAO, type Oferta } from "@/lib/oferta";
 
 import { cifrar, decifrar } from "@/lib/cripto";
 import { GRUPOS, provedor, type GrupoId } from "@/lib/catalogo";
@@ -68,6 +69,8 @@ export async function ativo(g: GrupoId): Promise<{ id: string; valores: Valores 
 }
 
 export async function definirAtivo(g: GrupoId, p: string | null) {
+  // Cada provedor de WhatsApp guarda o contato de um jeito: trocou, procura o número de novo.
+  if (g === "whatsapp" && (await ativo(g))?.id !== p) await db.negocio.updateMany({ where: { whatsappJid: { not: null }, whatsapp: { not: null } }, data: { whatsappJid: null } });
   if (p === null) await db.config.deleteMany({ where: { chave: `ativo.${g}` } });
   else await gravar(`ativo.${g}`, p);
 }
@@ -78,8 +81,13 @@ export async function definirAtivo(g: GrupoId, p: string | null) {
  */
 export async function salvarIntegracao(g: GrupoId, p: string, entrada: Valores) {
   const def = provedor(g, p);
-  if (!def) throw new Error("Provedor desconhecido");
+  if (!def) throw new Error(tr("Provedor desconhecido"));
   const atual = (await integracao(g, p)) ?? {};
+  // Mudou o endereço: a chave guardada não vai para um lugar novo sem ser digitada de novo.
+  const semBarra = (v: unknown) => String(v ?? "").trim().replace(/\/+$/, "");
+  const mudou = def.campos.some((c) => c.tipo === "url" && semBarra(atual[c.id]) && semBarra(entrada[c.id]) !== semBarra(atual[c.id]));
+  const falta = mudou && def.campos.find((c) => c.secreto && atual[c.id] && !String(entrada[c.id] ?? "").trim());
+  if (falta) throw new Error(tr("Você mudou o endereço. Escreva \"{0}\" de novo.", falta.rotulo));
   const saida: Valores = {};
   for (const c of def.campos) {
     let v = entrada[c.id];
@@ -145,6 +153,14 @@ export type ConfigConversa = {
   intervaloMinSeg: number;
   intervaloMaxSeg: number;
   proximoEnvioEm: string | null;
+  /** Quando ligam: avisa na tela ou recusa sozinho. */
+  ligacao: "avisar" | "recusar";
+  /** A IA encaminha mensagem depois do seu ok ou sozinha (sempre dentro das travas). */
+  encaminharIa: "ok" | "sozinha";
+  /** Abrir a conversa aqui manda o tique azul. */
+  confirmarLeitura: boolean;
+  /** Ver quem digita e está online, e aparecer digitando. Com a conversa aberta, você também fica online. */
+  presenca: boolean;
 };
 
 export const CONVERSA_PADRAO: ConfigConversa = {
@@ -155,6 +171,10 @@ export const CONVERSA_PADRAO: ConfigConversa = {
   intervaloMinSeg: 180,
   intervaloMaxSeg: 480,
   proximoEnvioEm: null,
+  ligacao: "avisar",
+  encaminharIa: "ok",
+  confirmarLeitura: false,
+  presenca: true,
 };
 
 export const configConversa = () => lerJson("conversa", CONVERSA_PADRAO);
@@ -164,19 +184,31 @@ export async function salvarConversa(c: Partial<ConfigConversa>) {
 
 // ---------------------------------------------------------------- geral
 
-export type ConfigGeral = { nomeSistema: string; appUrl: string; validadePreviaDias: number };
+export type ConfigGeral = { nomeSistema: string; appUrl: string; validadePreviaDias: number; /** WhatsApp que recebe o pedido na página do produto. */ meuWhatsapp?: string };
 export const GERAL_PADRAO: ConfigGeral = { nomeSistema: "Garimpo", appUrl: "", validadePreviaDias: 30 };
 export const configGeral = () => lerJson("geral", GERAL_PADRAO);
-export const configOferta = async () => ({ ...OFERTA_PADRAO, ...(await lerJson("oferta", OFERTA_PADRAO)) });
-export const salvarOferta = (o: Oferta) => gravar("oferta", JSON.stringify(o));
+/** O que está sendo vendido agora: o produto em foco. Sem produto cadastrado, vale o texto antigo de Conta. */
+export async function configOferta(): Promise<Oferta> {
+  const { produtoEmFoco } = await import("@/lib/produtos");
+  const p = await produtoEmFoco();
+  if (p) return { tipo: ehTipoOferta(p.tipo) ? p.tipo : "outro", descricao: [p.nome, p.descricao].filter(Boolean).join(". "), publico: p.publico };
+  return ofertaAntiga();
+}
+export const ofertaAntiga = async (): Promise<Oferta> => ({ ...OFERTA_PADRAO, ...(await lerJson("oferta", OFERTA_PADRAO)) });
+export const lerFoco = () => lerBruto("produtoFoco");
+export const gravarFoco = (id: string) => gravar("produtoFoco", id);
 export async function salvarGeral(c: Partial<ConfigGeral>) {
   await gravar("geral", JSON.stringify({ ...(await configGeral()), ...c }));
 }
 
+export async function enderecoConfigurado(): Promise<string | null> {
+  return ((await configGeral()).appUrl || process.env.APP_URL || "").replace(/\/+$/, "") || null;
+}
+
 /** Endereço público: o que foi salvo, APP_URL, ou o da própria requisição. */
 export async function enderecoPublico(req?: Request): Promise<string> {
-  const salvo = (await configGeral()).appUrl || process.env.APP_URL || "";
-  if (salvo) return salvo.replace(/\/+$/, "");
+  const salvo = await enderecoConfigurado();
+  if (salvo) return salvo;
   const h = req?.headers ?? (await import("next/headers").then((m) => m.headers()).catch(() => null));
   if (h) {
     const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -190,9 +222,3 @@ export async function instalado() {
   return (await db.usuario.count()) > 0;
 }
 
-export async function marcarPasso(passo: string) {
-  const feitos = await lerJson<{ passos: string[] }>("instalacao", { passos: [] });
-  if (!feitos.passos.includes(passo)) feitos.passos.push(passo);
-  await gravar("instalacao", JSON.stringify(feitos));
-}
-export const passosFeitos = async () => (await lerJson<{ passos: string[] }>("instalacao", { passos: [] })).passos;

@@ -1,9 +1,10 @@
+import { tr } from "@/lib/i18n";
 /**
- * O que o dono vende. O Garimpo não é só para quem vende site: muda o que conta como
- * lead quente (a chance no mapa) e o que a IA fala na conversa.
+ * Tipos do que dá para vender no Garimpo. O tipo muda o que conta como lead quente,
+ * a página que o cliente recebe e o que acontece depois do pagamento.
  */
 
-export type TipoOferta = "site" | "marketing" | "social" | "sistema" | "produto" | "servico" | "outro";
+export type TipoOferta = "site" | "digital" | "produto" | "servico" | "sistema" | "marketing" | "social" | "outro";
 
 export type Oferta = {
   tipo: TipoOferta;
@@ -13,27 +14,25 @@ export type Oferta = {
   publico: string;
 };
 
-export const OFERTA_PADRAO: Oferta = { tipo: "site", descricao: "", publico: "" };
+export const OFERTA_PADRAO: Oferta = { tipo: "outro", descricao: "", publico: "" };
 
 export const TIPOS_OFERTA: { id: TipoOferta; nome: string; exemplo: string; quente: string }[] = [
-  { id: "site", nome: "Site e landing page", exemplo: "Site de 1 página com WhatsApp, entregue em 3 dias", quente: "não ter site (ou só Instagram) pesa mais" },
-  { id: "marketing", nome: "Marketing digital e tráfego", exemplo: "Gestão de anúncios no Google e Instagram", quente: "bem avaliado e com muitas avaliações pesa mais" },
-  { id: "social", nome: "Social media e conteúdo", exemplo: "Posts e vídeos curtos todo mês", quente: "ativo nas redes (ou só Instagram) e bem avaliado pesa mais" },
-  { id: "sistema", nome: "Sistema, app ou automação", exemplo: "Agenda online, cardápio digital, atendimento automático", quente: "movimento (muitas avaliações) pesa mais" },
-  { id: "produto", nome: "Produto (revenda, insumo, equipamento)", exemplo: "Embalagens, insumos, máquinas de cartão", quente: "movimento e contato direto pesam mais" },
-  { id: "servico", nome: "Serviço (contabilidade, consultoria, manutenção…)", exemplo: "Contabilidade para pequenos negócios", quente: "contato direto e movimento pesam mais" },
-  { id: "outro", nome: "Outra coisa", exemplo: "Descreva abaixo", quente: "contato direto e boas avaliações pesam mais" },
+  { id: "produto", get nome() { return tr("Produto físico"); }, get exemplo() { return tr("Embalagens, insumos, equipamentos"); }, get quente() { return tr("movimento e contato direto pesam mais"); } },
+  { id: "digital", get nome() { return tr("Produto digital"); }, get exemplo() { return tr("Curso, planilha, e-book, acesso"); }, get quente() { return tr("contato direto e movimento pesam mais"); } },
+  { id: "servico", get nome() { return tr("Serviço"); }, get exemplo() { return tr("Contabilidade, manutenção, consultoria"); }, get quente() { return tr("contato direto e movimento pesam mais"); } },
+  { id: "sistema", get nome() { return tr("Sistema ou app"); }, get exemplo() { return tr("Agenda online, cardápio digital"); }, get quente() { return tr("movimento (muitas avaliações) pesa mais"); } },
+  { id: "site", get nome() { return tr("Site"); }, get exemplo() { return tr("Site de uma página com WhatsApp"); }, get quente() { return tr("não ter site (ou só Instagram) pesa mais"); } },
+  { id: "marketing", get nome() { return tr("Marketing e anúncios"); }, get exemplo() { return tr("Gestão de anúncios no Google e Instagram"); }, get quente() { return tr("bem avaliado e com movimento pesa mais"); } },
+  { id: "social", get nome() { return tr("Conteúdo e redes"); }, get exemplo() { return tr("Posts e vídeos curtos todo mês"); }, get quente() { return tr("ativo nas redes e bem avaliado pesa mais"); } },
+  { id: "outro", get nome() { return tr("Outra coisa"); }, get exemplo() { return tr("Descreva do seu jeito"); }, get quente() { return tr("contato direto e boas avaliações pesam mais"); } },
 ];
+
+export const nomeDoTipo = (t: string) => TIPOS_OFERTA.find((x) => x.id === t)?.nome ?? tr("Outra coisa");
+export const ehTipoOferta = (t: unknown): t is TipoOferta => TIPOS_OFERTA.some((x) => x.id === t);
 
 /** Quanto o site entra na chance: só quem vende site/presença liga para "não ter site". */
 export function pesoDoSite(tipo: TipoOferta): "forte" | "medio" | "neutro" {
   if (tipo === "site") return "forte";
   if (tipo === "social" || tipo === "marketing") return "medio";
   return "neutro";
-}
-
-/** Texto que vai para a IA no topo das instruções. */
-export function ofertaParaIa(o: Oferta): string {
-  const tipo = TIPOS_OFERTA.find((t) => t.id === o.tipo)?.nome ?? "";
-  return [`Ramo do que o dono vende: ${tipo}.`, o.descricao && `O que ele vende: ${o.descricao}`, o.publico && `Para quem: ${o.publico}`].filter(Boolean).join("\n");
 }

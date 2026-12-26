@@ -1,27 +1,26 @@
 "use client";
 
-import { Check, Globe, MapPin, Phone, Search, Star } from "lucide-react";
-import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { termoDoTipo, termoNoPais } from "@/lib/nichos";
+import { paisAtual, tr } from "@/lib/i18n";
+import { Globe, Link2Off, MapPin, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 
-import { adicionarLugar, buscarNoRastro } from "@/acoes/operacao";
+import { buscarNoRastro } from "@/acoes/operacao";
+import { escolherPais } from "@/acoes/regiao";
 import { CampoCidade } from "@/components/campo-cidade";
-import { IconeFonte } from "@/components/fontes-rastro";
+import { CampoPais } from "@/components/regiao";
 import { Mascote } from "@/components/mascote";
-import type { Lugar } from "@/lib/rastro";
-import { classificarSite, temSiteProprio } from "@/lib/site";
 
-const NOME_FONTE: Record<string, string> = { rastro: "Rastro", google_places: "Google Places", serper: "Serper", osm: "OpenStreetMap" };
-
-const SUGESTOES = ["barbearia", "clínica de estética", "pet shop", "dentista", "advogado", "nutricionista", "academia", "restaurante"];
+const SUGESTOES = ["padaria", "estetica", "pet", "odonto", "advocacia", "nutricao", "academia", "restaurante"];
 
 function Buscar() {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className="btn btn-acao btn-lg h-12 shrink-0 px-6">
       <Search className="h-4 w-4" />
-      {pending ? "Garimpando…" : "Buscar"}
+      {pending ? tr("Garimpando…") : tr("Buscar")}
     </button>
   );
 }
@@ -32,30 +31,37 @@ function Carregando() {
   return (
     <div className="entra mt-8" aria-live="polite">
       <div className="caixa hachura flex items-center gap-5 p-5">
-        <Mascote tamanho={72} estado="working" />
+        <Mascote tamanho={72} estado="working" vivo />
         <div>
-          <p className="display text-[18px]">Garimpando no Google Maps…</p>
-          <p className="mt-1 text-[14px] text-tinta-3">Todas as fontes ligadas procuram juntas e os repetidos viram um só. As APIs respondem em segundos; o Rastro percorre o Maps como uma pessoa e pode levar até 3 min.</p>
+          <p className="display text-[18px]">{tr("Garimpando. Pode levar até 3 min.")}</p>
         </div>
-      </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="caixa h-[200px] animate-pulse bg-rebaixo/60" style={{ animationDelay: `${i * 150}ms` }} />
-        ))}
       </div>
     </div>
   );
 }
 
-export function BuscaRastro() {
+export function BuscaRastro({ ramos = [], semSiteInicial = false, termoInicial = "", cidadeInicial = "" }: { ramos?: string[]; semSiteInicial?: boolean; termoInicial?: string; cidadeInicial?: string }) {
   const [estado, buscar] = useActionState(buscarNoRastro, null);
+  const roteador = useRouter();
+  // Achou: o mapa e a lista de baixo abrem já filtrados no que esta busca trouxe.
+  useEffect(() => {
+    if (estado?.buscaId) roteador.replace(`/rastro?busca=${estado.buscaId}${estado.semSite ? "&semSite=1" : ""}`, { scroll: false });
+  }, [estado, roteador]);
   const [modo, setModo] = useState<"tipo" | "nome">("tipo");
-  const [cidade, setCidade] = useState("");
-  const [termo, setTermo] = useState("");
+  const pais = paisAtual();
+  const [cidade, setCidade] = useState(cidadeInicial);
+  const [termo, setTermo] = useState(() => termoNoPais(termoInicial, pais));
+  const [mudando, mudar] = useTransition();
+  // Outro país: sugestões, cidades, mapa e lista passam a ser de lá, e o que você digitou vai junto na língua nova.
+  const trocarPais = (p: string) =>
+    mudar(async () => {
+      await escolherPais(p);
+      window.location.assign(`/rastro${termo ? `?termo=${encodeURIComponent(termoNoPais(termo, p))}` : ""}`);
+    });
   const [limite, setLimite] = useState("5");
-  const [semSite, setSemSite] = useState(false);
+  const [semSite, setSemSite] = useState(semSiteInicial);
   return (
-    <form action={buscar}>
+    <form action={buscar} className="mx-auto max-w-[920px]">
       <div className="caixa p-2">
         <input type="hidden" name="modo" value={modo} />
         <input type="hidden" name="limite" value={limite} />
@@ -63,22 +69,26 @@ export function BuscaRastro() {
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           <label className="flex min-w-0 flex-[1.4] items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50">
             <Search className="h-5 w-5 shrink-0 text-tinta-3" />
-            <input name="termo" required value={termo} onChange={(e) => setTermo(e.target.value)} placeholder={modo === "tipo" ? "O que procurar? barbearia, dentista…" : "Nome do negócio"} className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
+            <input name="termo" required value={termo} onChange={(e) => setTermo(e.target.value)} placeholder={modo === "tipo" ? tr("O que procurar? padaria, dentista…") : tr("Nome do negócio")} className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
           </label>
           <span className="hidden h-8 w-px bg-linha md:block" />
           <label className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50">
             <MapPin className="h-5 w-5 shrink-0 text-tinta-3" />
-            <CampoCidade valor={cidade} aoMudar={setCidade} required placeholder="Cidade (todas do Brasil)" className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
+            <CampoCidade valor={cidade} aoMudar={setCidade} required placeholder={tr("Cidade")} className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
           </label>
           <Buscar />
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="inline-flex rounded-full border border-linha bg-superficie p-1 text-[13px] font-semibold" role="radiogroup" aria-label="Tipo de busca">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+        <label className={`inline-flex min-h-9 items-center gap-2 rounded-full border border-linha bg-superficie px-3.5 text-[13px] font-semibold ${mudando ? "opacity-60" : ""}`}>
+          <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <CampoPais name="paisDaBusca" valor={pais} aoMudar={trocarPais} rotulo={tr("Onde procurar")} className="max-w-[190px] bg-transparent text-tinta" />
+        </label>
+        <div className="inline-flex rounded-full border border-linha bg-superficie p-1 text-[13px] font-semibold" role="radiogroup" aria-label={tr("Tipo de busca")}>
           {(
             [
-              ["tipo", "Vários de um tipo"],
-              ["nome", "Um pelo nome"],
+              ["tipo", tr("Vários de um tipo")],
+              ["nome", tr("Um pelo nome")],
             ] as const
           ).map(([id, rotulo]) => (
             <button key={id} type="button" role="radio" aria-checked={modo === id} onClick={() => setModo(id)} className={`rounded-full px-3.5 py-1.5 transition-colors ${modo === id ? "bg-tinta text-fundo" : "text-tinta-3 hover:text-tinta"}`}>
@@ -97,13 +107,13 @@ export function BuscaRastro() {
             <span className={`relative h-5 w-9 rounded-full transition-colors ${semSite ? "bg-acao" : "bg-linha-forte"}`}>
               <span className={`absolute left-0 top-[2px] h-4 w-4 rounded-full shadow-sm transition-transform ${semSite ? "translate-x-[18px] bg-[var(--acao-texto)]" : "translate-x-[2px] bg-white"}`} />
             </span>
-            <Globe className="h-3.5 w-3.5" />
-            Só sem site
+            <Link2Off className="h-3.5 w-3.5" />
+            {tr("Só sem site")}
           </button>
         )}
         {modo === "tipo" && (
           <div className="inline-flex items-center gap-1 text-[13px] text-tinta-3">
-            Trazer
+            {tr("Trazer")}
             {["3", "5", "10", "20"].map((n) => (
               <button key={n} type="button" onClick={() => setLimite(n)} className={`num h-7 min-w-7 rounded-full px-2 font-medium ${limite === n ? "bg-acao-suave text-acao" : "hover:bg-rebaixo"}`}>
                 {n}
@@ -112,130 +122,24 @@ export function BuscaRastro() {
           </div>
         )}
       </div>
-      {!estado?.lugares?.length && (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {SUGESTOES.map((s) => (
-            <button key={s} type="button" onClick={() => setTermo(s)} className="rounded-full border border-dashed border-linha-forte px-3.5 py-1.5 text-[13px] text-tinta-2 hover:border-acao hover:text-acao">
+      {modo === "tipo" && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {(ramos.length ? ramos.map((r) => termoNoPais(r, pais)) : SUGESTOES.map((t) => termoDoTipo(t, pais)!)).map((s) => (
+            <button key={s} type="button" onClick={() => setTermo(s)} className="rounded-full border border-linha-forte px-3.5 py-1.5 text-[14px] text-tinta-2 hover:border-acao hover:text-acao">
               {s}
             </button>
           ))}
         </div>
       )}
-      {estado?.mensagem && <p className={`mt-5 text-[14px] ${estado.ok ? "text-tinta-2" : "text-erro"}`}>{estado.mensagem}</p>}
+      {estado?.mensagem && <p className={`mt-5 text-center text-[15px] font-medium ${estado.ok ? "text-tinta-2" : "text-erro"}`}>{estado.mensagem}</p>}
       {estado?.avisos && estado.avisos.length > 0 && (
-        <ul className="mt-3 space-y-1 text-[13px] text-alerta">
+        <ul className="mt-3 space-y-1 text-center text-[14px] text-alerta">
           {estado.avisos.map((a) => (
             <li key={a}>{a}</li>
           ))}
         </ul>
       )}
       <Carregando />
-      {estado?.lugares && estado.lugares.length > 0 && (
-        <>
-          <p className="mb-4 mt-10 text-[14px] text-tinta-3">
-            <b className="font-semibold text-tinta">{estado.lugares.length}</b> {estado.lugares.length === 1 ? "lugar" : "lugares"} · {estado.lugares.filter((l) => !temSiteProprio(l.site)).length} sem site próprio
-            {estado.fontes && estado.fontes.length > 0 && (
-              <>
-                {" "}· de{" "}
-                <span className="inline-flex translate-y-[3px] items-center gap-1">
-                  {estado.fontes.map((f) => (
-                    <IconeFonte key={f} id={f} tamanho={12} />
-                  ))}
-                </span>{" "}
-                {estado.fontes.map((f) => NOME_FONTE[f] ?? f).join(", ")}
-              </>
-            )}
-            {estado.total ? (
-              <>
-                {" "}· {estado.total} guardados em{" "}
-                <Link href={estado.buscaId ? `/oportunidades?busca=${estado.buscaId}` : "/oportunidades"} className="link font-semibold">
-                  Oportunidades
-                </Link>{" "}
-                ({estado.novos ? `${estado.novos} ${estado.novos === 1 ? "novo" : "novos"}` : "nenhum novo"}
-                {estado.total - (estado.novos ?? 0) > 0 ? `, ${estado.total - (estado.novos ?? 0)} já ${estado.total - (estado.novos ?? 0) === 1 ? "estava" : "estavam"} lá` : ""})
-              </>
-            ) : null}
-          </p>
-          <ul className="escalonado grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {estado.lugares.map((l) => (
-              <Cartao key={l.placeId ?? l.nome} lugar={l} cidade={cidade} />
-            ))}
-          </ul>
-        </>
-      )}
     </form>
-  );
-}
-
-function Cartao({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean }; cidade: string }) {
-  const [rodando, iniciar] = useTransition();
-  const [feito, setFeito] = useState<{ id: string } | null>(null);
-  const celular = !!lugar.telefone && /9\d{4}[-\s]?\d{4}/.test(lugar.telefone);
-  const site = classificarSite(lugar.site);
-  const quente = site.tipo !== "proprio" && (lugar.nota ?? 0) >= 4.5 && celular;
-  return (
-    <li className={`caixa caixa-viva flex flex-col p-5 ${quente ? "border-acao/50" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="display text-[17px] leading-snug">{lugar.nome}</p>
-          <p className="mt-0.5 truncate text-[13px] text-tinta-3">{lugar.categoria}</p>
-        </div>
-        {lugar.nota !== null && (
-          <span className="num inline-flex shrink-0 items-center gap-1 rounded-full bg-rebaixo px-2.5 py-1 text-[13px] font-medium">
-            <Star className="h-3.5 w-3.5 fill-current text-alerta" />
-            {lugar.nota.toLocaleString("pt-BR")}
-          </span>
-        )}
-      </div>
-      {lugar.endereco && <p className="mt-3 line-clamp-2 text-[13px] text-tinta-2">{lugar.endereco}</p>}
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {quente && <span className="selo selo-acao">alvo quente</span>}
-        {site.tipo === "nenhum" ? (
-          <span className="selo selo-ok">
-            <Globe className="h-3 w-3" /> sem site
-          </span>
-        ) : (
-          <a href={site.url} target="_blank" rel="noopener noreferrer" title={site.url} className={`selo max-w-full ${site.tipo === "social" ? "selo-ok" : ""}`}>
-            <Globe className="h-3 w-3 shrink-0" />
-            <span className="truncate">{site.tipo === "social" ? `${site.rotulo} · ${site.exibicao}` : site.exibicao}</span>
-          </a>
-        )}
-        <span className={`selo ${!lugar.telefone ? "selo-erro" : celular ? "" : "selo-alerta"}`}>
-          <Phone className="h-3 w-3" /> {!lugar.telefone ? "sem telefone" : celular ? "celular" : "fixo"}
-        </span>
-        {(lugar.fontes?.length ?? 0) > 0 && (
-          <span className="inline-flex items-center gap-1" title={`Achado por ${lugar.fontes!.map((f) => NOME_FONTE[f] ?? f).join(", ")}`}>
-            {lugar.fontes!.map((f) => (
-              <IconeFonte key={f} id={f} tamanho={11} />
-            ))}
-          </span>
-        )}
-      </div>
-      <div className="mt-auto pt-5">
-        {feito ? (
-          <Link href={`/negocios/${feito.id}`} className="btn btn-linha w-full">
-            <Check className="h-4 w-4 text-ok" /> Na esteira · abrir
-          </Link>
-        ) : lugar.jaTem ? (
-          <span className="btn btn-linha w-full" aria-disabled="true">
-            Já está na esteira
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-acao w-full"
-            disabled={rodando}
-            onClick={() =>
-              iniciar(async () => {
-                const r = await adicionarLugar(lugar, cidade);
-                if (r?.ok) setFeito({ id: String(r.dados?.id) });
-              })
-            }
-          >
-            {rodando ? "Adicionando…" : "Pôr na esteira"}
-          </button>
-        )}
-      </div>
-    </li>
   );
 }

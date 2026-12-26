@@ -15,7 +15,7 @@ export const GET = rota(async (req) => {
 });
 
 export const POST = rota(async (req, quem) => {
-  const d = await corpo(req, z.object({ titulo: z.string().trim().min(2).max(200), valor: z.number().int().min(100), negocioId: z.string().nullish(), email: z.string().email().nullish(), nomeCliente: z.string().max(120).nullish(), descricao: z.string().max(1000).nullish(), validadeDias: z.number().int().min(1).max(90).default(7) }));
+  const d = await corpo(req, z.object({ titulo: z.string().trim().min(2).max(200), valor: z.number().int().min(100), negocioId: z.string().nullish(), produtoId: z.string().nullish(), email: z.string().email().nullish(), nomeCliente: z.string().max(120).nullish(), descricao: z.string().max(1000).nullish(), validadeDias: z.number().int().min(1).max(90).default(7) }));
   try {
     const c = await criarCobranca({ ...d, agenteNome: quem.tipo === "chave" ? quem.nome : null }, req);
     return ok({ cobranca: { id: c.id, token: c.token, status: c.status, valor: c.valor, provedor: c.provedor }, link: c.link }, 201);

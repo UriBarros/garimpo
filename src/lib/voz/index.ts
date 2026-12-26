@@ -1,3 +1,4 @@
+import { idiomaDoPais, paisAtual, tr } from "@/lib/i18n";
 import "server-only";
 
 import { ativo, integracao, salvarIntegracao, type Valores } from "@/lib/config";
@@ -21,12 +22,12 @@ async function pedir(nome: string, url: string, init: RequestInit, timeoutMs = 6
   try {
     r = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
   } catch (e) {
-    throw new ErroVoz(`${nome}: ${e instanceof Error && e.name === "TimeoutError" ? "demorou demais" : "sem conexão"}.`);
+    throw new ErroVoz(`${nome}: ${e instanceof Error && e.name === "TimeoutError" ? tr("demorou demais") : tr("sem conexão")}.`);
   }
   if (!r.ok) {
     const corpo = (await r.text().catch(() => "")).replace(/(sk[-_][\w-]{6,}|gsk_[\w-]+)/g, "[chave]").slice(0, 220);
-    if (r.status === 401 || r.status === 403) throw new ErroVoz(`${nome}: a chave não foi aceita.`);
-    if (r.status === 402 || /quota|credit/i.test(corpo)) throw new ErroVoz(`${nome}: a conta está sem crédito.`);
+    if (r.status === 401 || r.status === 403) throw new ErroVoz(tr("{0}: a chave não foi aceita.", nome));
+    if (r.status === 402 || /quota|credit/i.test(corpo)) throw new ErroVoz(tr("{0}: a conta está sem crédito.", nome));
     throw new ErroVoz(`${nome} respondeu ${r.status}: ${corpo}`);
   }
   return r;
@@ -35,9 +36,12 @@ async function pedir(nome: string, url: string, init: RequestInit, timeoutMs = 6
 // ------------------------------------------------------------------ transcrição
 
 const OPENAI_LIKE: Record<string, { nome: string; base: string; modelo: string }> = {
-  groq: { nome: "Groq", base: "https://api.groq.com/openai/v1", modelo: "whisper-large-v3-turbo" },
-  openai: { nome: "OpenAI", base: "https://api.openai.com/v1", modelo: "gpt-transcribe" },
+  groq: { get nome() { return tr("Groq"); }, base: "https://api.groq.com/openai/v1", modelo: "whisper-large-v3-turbo" },
+  openai: { get nome() { return tr("OpenAI"); }, base: "https://api.openai.com/v1", modelo: "gpt-transcribe" },
 };
+
+/** Procurando em país de língua portuguesa, dizer a língua acerta mais. Fora disso, quem ouve descobre. */
+const soPortugues = () => idiomaDoPais(paisAtual()) === "pt-BR";
 
 type Transcrito = { texto: string; segundos?: number };
 
@@ -50,7 +54,7 @@ export async function transcreverCom(p: string, v: Valores, audio: Buffer, mime?
     const f = new FormData();
     f.append("file", arquivo, nomeArq);
     f.append("model_id", t(v.modelo) || "scribe_v2");
-    f.append("language_code", "por");
+    if (soPortugues()) f.append("language_code", "por");
     f.append("tag_audio_events", "false");
     const r = await pedir("ElevenLabs", "https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", headers: { "xi-api-key": t(v.chave) }, body: f });
     const d = (await r.json()) as { text?: string; words?: { end?: number }[] };
@@ -58,18 +62,18 @@ export async function transcreverCom(p: string, v: Valores, audio: Buffer, mime?
   }
 
   if (p === "deepgram") {
-    const q = new URLSearchParams({ model: t(v.modelo) || "nova-3", language: "pt-BR", smart_format: "true", punctuate: "true" });
+    const q = new URLSearchParams({ model: t(v.modelo) || "nova-3", ...(soPortugues() ? { language: "pt-BR" } : { detect_language: "true" }), smart_format: "true", punctuate: "true" });
     const r = await pedir("Deepgram", `https://api.deepgram.com/v1/listen?${q}`, { method: "POST", headers: { authorization: `Token ${t(v.chave)}`, "content-type": tipo }, body: new Uint8Array(audio) });
     const d = (await r.json()) as { metadata?: { duration?: number }; results?: { channels?: { alternatives?: { transcript?: string }[] }[] } };
     return { texto: t(d.results?.channels?.[0]?.alternatives?.[0]?.transcript), segundos: d.metadata?.duration };
   }
 
-  const cfg = p === "compativel" ? { nome: "Whisper", base: t(v.url).replace(/\/+$/, ""), modelo: "whisper-1" } : OPENAI_LIKE[p];
-  if (!cfg?.base) throw new ErroVoz(`Transcrição desconhecida: ${p}`);
+  const cfg = p === "compativel" ? { nome: tr("Whisper"), base: t(v.url).replace(/\/+$/, ""), modelo: "whisper-1" } : OPENAI_LIKE[p];
+  if (!cfg?.base) throw new ErroVoz(tr("Transcrição desconhecida: {0}", p));
   const f = new FormData();
   f.append("file", arquivo, nomeArq);
   f.append("model", t(v.modelo) || cfg.modelo);
-  f.append("language", "pt");
+  if (soPortugues()) f.append("language", "pt");
   f.append("response_format", "json");
   const chave = t(v.chave);
   const r = await pedir(cfg.nome, `${cfg.base}/audio/transcriptions`, { method: "POST", headers: chave ? { authorization: `Bearer ${chave}` } : {}, body: f });
@@ -99,27 +103,27 @@ export type Fala = { audio: Buffer; mime: string };
 
 export async function falarCom(p: string, v: Valores, texto: string): Promise<Fala> {
   const limpo = texto.replace(/[*_~]/g, "").trim();
-  if (!limpo) throw new ErroVoz("Nada para falar.");
+  if (!limpo) throw new ErroVoz(tr("Nada para falar."));
   if (p === "local") {
     const base = t(v.url || "http://127.0.0.1:4330").replace(/\/+$/, "");
     let r: Response;
     try {
       r = await fetch(`${base}/falar`, { method: "POST", headers: { "content-type": "application/json", "x-voz-token": t(v.token) }, body: JSON.stringify({ texto: limpo, voz: t(v.voz) || "dii", velocidade: Number(v.velocidade) || 1 }), signal: AbortSignal.timeout(120_000) });
     } catch {
-      throw new ErroVoz(`A voz grátis não respondeu em ${base}. Rode "npm run tudo" (ou "npm start" dentro de servicos/voz).`);
+      throw new ErroVoz(tr("A voz grátis não respondeu em {0}. Rode \"npm run tudo\" (ou \"npm start\" dentro de servicos/voz).", base));
     }
-    if (r.status === 401) throw new ErroVoz("A voz grátis recusou o token. Confira o VOZ_TOKEN.");
-    if (!r.ok) throw new ErroVoz(`A voz grátis respondeu ${r.status}.`);
+    if (r.status === 401) throw new ErroVoz(tr("A voz grátis recusou o token. Confira o VOZ_TOKEN."));
+    if (!r.ok) throw new ErroVoz(tr("A voz grátis respondeu {0}.", r.status));
     const d = (await r.json()) as { base64: string; mime: string };
     return { audio: Buffer.from(d.base64, "base64"), mime: d.mime };
   }
   if (p === "elevenlabs") {
     const voz = t(v.voz);
-    if (!voz) throw new ErroVoz("Escolha o ID da voz em Conexões → Voz.");
+    if (!voz) throw new ErroVoz(tr("Escolha o ID da voz em Conexões → Voz."));
     const r = await pedir("ElevenLabs", `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voz)}?output_format=opus_48000_64`, {
       method: "POST",
       headers: { "xi-api-key": t(v.chave), "content-type": "application/json", accept: "audio/ogg" },
-      body: JSON.stringify({ text: limpo, model_id: t(v.modelo) || "eleven_v3", language_code: "pt" }),
+      body: JSON.stringify({ text: limpo, model_id: t(v.modelo) || "eleven_v3", ...(soPortugues() ? { language_code: "pt" } : {}) }),
     }, 90_000);
     return { audio: Buffer.from(await r.arrayBuffer()), mime: "audio/ogg; codecs=opus" };
   }
@@ -131,12 +135,12 @@ export async function falarCom(p: string, v: Valores, texto: string): Promise<Fa
     }, 90_000);
     return { audio: Buffer.from(await r.arrayBuffer()), mime: "audio/ogg; codecs=opus" };
   }
-  throw new ErroVoz(`Voz desconhecida: ${p}`);
+  throw new ErroVoz(tr("Voz desconhecida: {0}", p));
 }
 
 export async function falar(texto: string, uso: Uso = { tipo: "voz" }): Promise<Fala> {
   const a = await ativo("voz");
-  if (!a) throw new ErroVoz("Nenhuma voz ligada. Conecte uma em Conexões → Voz (a grátis não pede chave).");
+  if (!a) throw new ErroVoz(tr("Nenhuma voz ligada. Conecte uma em Conexões → Voz (a grátis não pede chave)."));
   if (a.id !== "local") {
     try {
       await conferirTeto();
@@ -160,7 +164,7 @@ export async function falar(texto: string, uso: Uso = { tipo: "voz" }): Promise<
  */
 export async function clonarVoz(nome: string, amostras: { dados: Buffer; mime: string }[]): Promise<{ id: string }> {
   const v = (await integracao("voz", "elevenlabs")) ?? (await integracao("transcricao", "elevenlabs"));
-  if (!v?.chave) throw new ErroVoz("Conecte a ElevenLabs em Conexões → Voz antes de clonar (é lá que a sua voz fica guardada).");
+  if (!v?.chave) throw new ErroVoz(tr("Conecte a ElevenLabs em Conexões → Voz antes de clonar (é lá que a sua voz fica guardada)."));
   const f = new FormData();
   f.append("name", nome.slice(0, 60) || "Minha voz");
   f.append("remove_background_noise", "true");
@@ -170,11 +174,11 @@ export async function clonarVoz(nome: string, amostras: { dados: Buffer; mime: s
     f.append("files", new Blob([new Uint8Array(a.dados)], { type: tipo }), `amostra-${i + 1}.${tipo.includes("ogg") ? "ogg" : tipo.includes("webm") ? "webm" : tipo.includes("mp4") ? "m4a" : tipo.includes("wav") ? "wav" : "mp3"}`);
   });
   const r = await pedir("ElevenLabs", "https://api.elevenlabs.io/v1/voices/add", { method: "POST", headers: { "xi-api-key": t(v.chave) }, body: f }, 120_000).catch((e) => {
-    if (e instanceof ErroVoz && /40[23]|plan|subscription|can_not_use_instant_voice_cloning/i.test(e.message)) throw new ErroVoz("A ElevenLabs só clona voz em plano pago (Starter ou acima). Assine lá e tente de novo.");
+    if (e instanceof ErroVoz && /40[23]|plan|subscription|can_not_use_instant_voice_cloning/i.test(e.message)) throw new ErroVoz(tr("A ElevenLabs só clona voz em plano pago (Starter ou acima). Assine lá e tente de novo."));
     throw e;
   });
   const d = (await r.json()) as { voice_id?: string };
-  if (!d.voice_id) throw new ErroVoz("A ElevenLabs não devolveu o id da voz.");
+  if (!d.voice_id) throw new ErroVoz(tr("A ElevenLabs não devolveu o id da voz."));
   const atual = (await integracao("voz", "elevenlabs")) ?? {};
   await salvarIntegracao("voz", "elevenlabs", { ...atual, chave: t(v.chave), modelo: t(atual.modelo) || "eleven_v3", voz: d.voice_id });
   const { definirAtivo } = await import("@/lib/config");
@@ -191,7 +195,7 @@ export const transcricaoLigada = async () => (await ativo("transcricao"))?.id ??
 /** Gera uma fala curta e transcreve de volta quando dá: prova as duas pontas. */
 export async function testarVoz(g: "transcricao" | "voz", p: string): Promise<{ ok: boolean; mensagem: string }> {
   const v = await integracao(g, p);
-  if (!v) return { ok: false, mensagem: "Salve a chave antes de testar." };
+  if (!v) return { ok: false, mensagem: tr("Salve a chave antes de testar.") };
   try {
     if (g === "voz") {
       const f = await falarCom(p, v, "Oi! Aqui é o teste de voz do Garimpo.");
@@ -201,18 +205,18 @@ export async function testarVoz(g: "transcricao" | "voz", p: string): Promise<{ 
         const d = r?.ok ? ((await r.json()) as { voices?: { voice_id: string; name: string }[] }) : null;
         if (d?.voices?.length) vozes = ` Vozes da conta: ${d.voices.map((x) => `${x.name} (${x.voice_id})`).join(", ")}.`;
       }
-      return { ok: f.audio.length > 1000, mensagem: `Voz gerada (${Math.round(f.audio.length / 1024)} KB).${vozes}` };
+      return { ok: f.audio.length > 1000, mensagem: tr("Voz gerada ({0} KB).{1}", Math.round(f.audio.length / 1024), vozes) };
     }
     // Transcrição: usa a voz ligada para criar um áudio de verdade, se houver.
     const voz = await ativo("voz");
     if (voz) {
       const f = await falarCom(voz.id, voz.valores, "Oi, tudo bem? Quero saber o preço do site.");
       const { texto } = await transcreverCom(p, v, f.audio, f.mime);
-      return { ok: !!texto, mensagem: texto ? `Transcreveu: "${texto}"` : "A chave foi aceita, mas voltou vazio." };
+      return { ok: !!texto, mensagem: texto ? tr("Transcreveu: \"{0}\"", texto) : tr("A chave foi aceita, mas voltou vazio.") };
     }
     // Sem voz: manda 1 s de silêncio (WAV) só para conferir a chave.
     const { texto } = await transcreverCom(p, v, silencioWav(), "audio/wav");
-    return { ok: true, mensagem: `Chave aceita${texto ? ` ("${texto}")` : ""}. Ligue uma Voz para testar com fala de verdade.` };
+    return { ok: true, mensagem: tr("Chave aceita{0}. Ligue uma Voz para testar com fala de verdade.", texto ? ` ("${texto}")` : "") };
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
   }
@@ -225,4 +229,9 @@ function silencioWav(seg = 1, taxa = 16_000) {
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(taxa, 24);
   b.writeUInt32LE(taxa * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(dados, 40);
   return b;
+}
+
+/** A voz grátis só sabe português; as outras falam a língua do texto. */
+export async function vozFalaCom(pais: string) {
+  return (await ativo("voz"))?.id !== "local" || idiomaDoPais(pais) === "pt-BR";
 }

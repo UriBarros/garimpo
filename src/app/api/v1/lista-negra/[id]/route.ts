@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { corpo, ErroApi, ok, rota } from "@/lib/api";
+import { corpo, erro, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,6 @@ export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
 });
 
 export const DELETE = rota<{ id: string }>(async (_, __, { id }) => {
-  await db.itemListaNegra.delete({ where: { id } }).catch(() => null);
+  if (!(await db.itemListaNegra.deleteMany({ where: { id } })).count) return erro(404, "nao_encontrado", "Item não encontrado.");
   return ok();
 });

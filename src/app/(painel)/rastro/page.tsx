@@ -1,45 +1,40 @@
+import { tr } from "@/lib/i18n";
 import Link from "next/link";
 
 import { BuscaRastro } from "@/components/busca-rastro";
 import { FileiraFontes } from "@/components/fontes-rastro";
+import { Icone } from "@/components/icones";
+import { PainelOportunidades } from "@/components/painel-oportunidades";
+import { Cabecalho } from "@/components/ui";
 import { configOferta } from "@/lib/config";
-import { db } from "@/lib/db";
-import { fontesLigadas, NOME_FONTE } from "@/lib/rastro";
+import { pesoDoSite } from "@/lib/oferta";
+import { carregarOportunidades } from "@/lib/oportunidades";
+import { produtoEmFoco, ramosDe } from "@/lib/produtos";
+import { fontesLigadas } from "@/lib/rastro";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Rastro" };
 
-export default async function Rastro() {
-  const [fontes, achados, oferta] = await Promise.all([fontesLigadas(), db.achado.count(), configOferta()]);
+/** Buscar em cima, tudo o que já foi achado embaixo. Quem serve vai para a esteira daqui mesmo. */
+export default async function Rastro({ searchParams }: { searchParams: Promise<{ termo?: string; busca?: string; semSite?: string }> }) {
+  await exigirUsuario();
+  const { termo, busca, semSite } = await searchParams;
+  const [fontes, produto, oferta, { pistas, buscas, total, cortado }] = await Promise.all([fontesLigadas(), produtoEmFoco(), configOferta(), carregarOportunidades()]);
   return (
     <>
-      <header className="mb-8 max-w-[720px]">
-        <h1 className="text-[34px] leading-[1.02] sm:text-[44px]">O que vamos garimpar hoje?</h1>
-        <p className="mt-3 text-[16px] text-tinta-3">
-          {fontes.length > 1 ? `Procura ao mesmo tempo em ${fontes.map((f) => NOME_FONTE[f.id]).join(", ")} e junta os repetidos.` : "Procura no Google Maps com um navegador de verdade."}{oferta.tipo === "site" ? " Sem site, nota alta e celular é o alvo mais quente." : " Nota alta, movimento e celular é o alvo mais quente."}
-          {achados > 0 && (
-            <>
-              {" "}Já garimpou <b className="font-semibold text-tinta">{achados.toLocaleString("pt-BR")}</b> lugares,{" "}
-              <Link href="/oportunidades" className="link">
-                todos em Oportunidades
-              </Link>
-              .
-            </>
-          )}
-        </p>
-      </header>
-      <div className="mb-6">
+      <Cabecalho
+        titulo={tr("O que vamos garimpar hoje?")}
+        acoes={
+          <Link href="/produtos" className="btn btn-linha">
+            <Icone nome="caixa" className="h-4 w-4" /> {produto ? tr("Para vender {0}", produto.nome) : tr("Cadastrar o que você vende")}
+          </Link>
+        }
+      />
+      <BuscaRastro key={produto?.id} ramos={ramosDe(produto)} semSiteInicial={!!produto?.semSite} termoInicial={termo?.slice(0, 80) ?? ""} cidadeInicial={buscas.find((b) => b.modo !== "raio")?.cidade ?? ""} />
+      <div className="mb-12 mt-7">
         <FileiraFontes ligadas={fontes.map((f) => f.id)} />
       </div>
-      {!fontes.length && (
-        <div className="mb-6 rounded-[14px] border border-alerta/30 bg-alerta-suave px-5 py-4 text-[14px] text-alerta">
-          Nenhuma fonte do Rastro ligada.{" "}
-          <Link href="/conexoes?g=rastro" className="link text-alerta">
-            Ligar em Conexões
-          </Link>
-          .
-        </div>
-      )}
-      <BuscaRastro />
+      <PainelOportunidades key={busca ?? "todas"} pistas={pistas} buscas={buscas} total={total} cortado={cortado} pesoSite={pesoDoSite(oferta.tipo)} buscaInicial={busca} semSiteInicial={semSite === "1"} />
     </>
   );
 }

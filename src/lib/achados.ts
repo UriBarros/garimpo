@@ -1,20 +1,25 @@
 import "server-only";
 
+import { cidadeMaisPerto } from "@/lib/cidades";
 import { db } from "@/lib/db";
+import { paisAtual, type Pais } from "@/lib/i18n";
 import { digitosTelefone, nomeNormalizado, type Lugar, type ResultadoRastro } from "@/lib/rastro";
 
 /**
  * Memória do Rastro: toda busca fica guardada com todos os lugares que trouxe,
- * mesmo os que não foram para a esteira. É de onde Oportunidades tira o mapa.
+ * mesmo os que não foram para a esteira. É de onde o Rastro tira o mapa.
  */
+
+/** Fora do Brasil o país entra na chave: tem Santiago em meio mundo. */
+const chaveDoNome = (l: Lugar, cidade: string) => `n:${nomeNormalizado(l.nome)}|${nomeNormalizado(cidade)}${l.pais && l.pais !== "BR" ? `|${l.pais}` : ""}`;
 
 /** Chave estável do lugar: placeId do Google, senão telefone, senão nome + cidade. */
 export function chaveDoLugar(l: Lugar, cidade: string) {
   if (l.placeId && !l.placeId.startsWith("osm:")) return `p:${l.placeId}`;
-  const tel = digitosTelefone(l.telefone);
+  const tel = digitosTelefone(l.telefone, l.pais);
   if (tel) return `t:${tel}`;
   if (l.placeId) return `p:${l.placeId}`;
-  return `n:${nomeNormalizado(l.nome)}|${nomeNormalizado(cidade)}`;
+  return chaveDoNome(l, cidade);
 }
 
 function coordsDoLink(link: string | null | undefined) {
@@ -28,9 +33,9 @@ const juntarCsv = (a: string, b: string[] = []) => [...new Set([...a.split(",").
 async function achadoExistente(l: Lugar, cidade: string) {
   const ou: { chave?: string; placeId?: string; telefone?: { in: string[] } }[] = [{ chave: chaveDoLugar(l, cidade) }];
   if (l.placeId) ou.push({ placeId: l.placeId });
-  const tel = digitosTelefone(l.telefone);
+  const tel = digitosTelefone(l.telefone, l.pais);
   if (tel) ou.push({ chave: `t:${tel}` });
-  ou.push({ chave: `n:${nomeNormalizado(l.nome)}|${nomeNormalizado(cidade)}` });
+  ou.push({ chave: chaveDoNome(l, cidade) });
   return db.achado.findFirst({ where: { OR: ou } });
 }
 
@@ -42,14 +47,23 @@ export function cidadeDoEndereco(endereco: string | null | undefined): string | 
   return ultimo ? `${ultimo[1].trim()}, ${ultimo[2]}` : null;
 }
 
+/** A cidade do próprio lugar: pelo endereço brasileiro ou, em qualquer país, pela cidade mais perto no mapa. */
+export async function cidadeDoLugar(l: Lugar, pais: Pais): Promise<string | null> {
+  const daqui = pais === "BR" ? cidadeDoEndereco(l.endereco) : null;
+  if (daqui || l.latitude == null || l.longitude == null) return daqui;
+  return (await cidadeMaisPerto({ lat: l.latitude, lng: l.longitude }, pais))?.nome ?? null;
+}
+
 /** Grava a busca e todos os lugares dela. Devolve o id da busca e quantos eram novos. */
-export async function guardarBusca(entrada: { termo: string; cidade: string; modo: "tipo" | "nome" | "raio"; autor?: string; resultado: ResultadoRastro }) {
+export async function guardarBusca(entrada: { termo: string; cidade: string; pais?: Pais; modo: "tipo" | "nome" | "raio"; autor?: string; resultado: ResultadoRastro }) {
   const { resultado, cidade } = entrada;
+  const pais = entrada.pais ?? paisAtual();
   const agora = new Date();
   const busca = await db.busca.create({
     data: {
       termo: entrada.termo,
       cidade,
+      pais,
       modo: entrada.modo,
       fontes: resultado.fontes.join(","),
       erros: Object.keys(resultado.erros).length ? JSON.stringify(resultado.erros) : null,
@@ -60,10 +74,11 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
   });
   let novos = 0;
   const vistos = new Set<string>();
-  for (const [posicao, l] of resultado.lugares.entries()) {
+  for (const [posicao, achado] of resultado.lugares.entries()) {
+    const l = { ...achado, pais };
     const coords = l.latitude != null && l.longitude != null ? { latitude: l.latitude, longitude: l.longitude } : coordsDoLink(l.linkMaps);
     // Busca em raio pega mais de uma cidade: cada lugar fica com a do próprio endereço.
-    const cidadeLugar = entrada.modo === "raio" ? cidadeDoEndereco(l.endereco) ?? cidade : cidade;
+    const cidadeLugar = entrada.modo === "raio" ? ((await cidadeDoLugar(l, pais)) ?? cidade) : cidade;
     const ex = await achadoExistente(l, cidadeLugar);
     let id: string;
     if (ex) {
@@ -96,6 +111,7 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
           placeId: l.placeId,
           nome: l.nome.slice(0, 200),
           cidade: cidadeLugar,
+          pais,
           categoria: l.categoria,
           endereco: l.endereco,
           telefone: l.telefone,
@@ -122,17 +138,18 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
 
 /** Liga achados aos negócios da esteira (pelo placeId ou pelo telefone). Barato: só olha os ainda sem ligação. */
 export async function ligarNaEsteira() {
-  const soltos = await db.achado.findMany({ where: { negocioId: null }, select: { id: true, placeId: true, telefone: true }, take: 2000, orderBy: { ultimaVez: "desc" } });
+  const soltos = await db.achado.findMany({ where: { negocioId: null }, select: { id: true, placeId: true, telefone: true, pais: true }, take: 2000, orderBy: { ultimaVez: "desc" } });
   if (!soltos.length) return;
   const negocios = await db.negocio.findMany({
-    where: { OR: [{ placeId: { in: soltos.map((s) => s.placeId).filter((x): x is string => !!x) } }, { telefone: { not: null } }] },
-    select: { id: true, placeId: true, telefone: true, whatsapp: true },
+    // Sem lista de ids na consulta: o SQLite aceita no máximo 999 parâmetros, e a memória do Rastro passa disso.
+    where: { OR: [{ placeId: { not: null } }, { telefone: { not: null } }, { whatsapp: { not: null } }] },
+    select: { id: true, placeId: true, telefone: true, whatsapp: true, pais: true },
   });
   const porPlace = new Map(negocios.filter((n) => n.placeId).map((n) => [n.placeId!, n.id]));
   const porTel = new Map<string, string>();
-  for (const n of negocios) for (const t of [n.telefone, n.whatsapp]) { const d = digitosTelefone(t); if (d) porTel.set(d, n.id); }
+  for (const n of negocios) for (const t of [n.telefone, n.whatsapp]) { const d = digitosTelefone(t, n.pais ?? "BR"); if (d) porTel.set(d, n.id); }
   for (const s of soltos) {
-    const negocioId = (s.placeId && porPlace.get(s.placeId)) || (digitosTelefone(s.telefone) && porTel.get(digitosTelefone(s.telefone)!)) || null;
+    const negocioId = (s.placeId && porPlace.get(s.placeId)) || (digitosTelefone(s.telefone, s.pais) && porTel.get(digitosTelefone(s.telefone, s.pais)!)) || null;
     if (negocioId) await db.achado.update({ where: { id: s.id }, data: { negocioId } });
   }
 }
@@ -158,6 +175,7 @@ export async function migrarHistoricoAntigo() {
       const { buscaId } = await guardarBusca({
         termo: b.termo,
         cidade: b.cidade,
+        pais: "BR",
         modo: b.modo === "nome" ? "nome" : "tipo",
         resultado: { lugares: b.lugares.map((l) => ({ ...l, fontes: [fonte] })), fontes: [fonte], erros: {}, parcial: false },
       });

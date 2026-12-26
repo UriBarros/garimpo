@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -11,6 +11,14 @@ import { db } from "@/lib/db";
 const COOKIE = "garimpo_sessao";
 const DURACAO_S = 60 * 60 * 24 * 30;
 
+/** Cookie "só https" num endereço http é jogado fora pelo Safari: a pessoa entra e volta para o login. Vale o endereço que o navegador informou. */
+async function porHttps() {
+  const h = await headers();
+  const origem = h.get("origin");
+  if (origem && origem !== "null") return origem.startsWith("https://");
+  return (h.get("x-forwarded-proto") ?? process.env.APP_URL ?? "https").startsWith("https");
+}
+
 /** Cookie: id.versao.expira.assinatura (HMAC com o segredo do sistema). */
 export async function abrirSessao(usuarioId: string, versao: number) {
   const expira = Math.floor(Date.now() / 1000) + DURACAO_S;
@@ -18,7 +26,7 @@ export async function abrirSessao(usuarioId: string, versao: number) {
   (await cookies()).set(COOKIE, `${corpo}.${await assinar(corpo)}`, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && !process.env.APP_URL?.startsWith("http://"),
+    secure: await porHttps(),
     path: "/",
     maxAge: DURACAO_S,
   });

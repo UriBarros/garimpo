@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { db } from "@/lib/db";
 import { paginaSimples, respostaHtmlIsolada } from "@/lib/html-seguro";
 import { aplicarTrocas, preencher, VARIAVEIS, type Troca } from "@/lib/modelos";
@@ -7,10 +8,10 @@ export const dynamic = "force-dynamic";
 
 /** Modelo preenchido com os valores de exemplo (só para quem está no painel). */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await usuarioAtual())) return respostaHtmlIsolada(paginaSimples("Entre no painel", "Faça login para ver o modelo."), 401);
+  if (!(await usuarioAtual())) return respostaHtmlIsolada(paginaSimples(tr("Entre no painel"), tr("Faça login para ver o modelo.")), 401);
   const { id } = await params;
   const m = await db.modelo.findUnique({ where: { id } });
-  if (!m) return respostaHtmlIsolada(paginaSimples("Modelo não encontrado", ""), 404);
+  if (!m) return respostaHtmlIsolada(paginaSimples(tr("Modelo não encontrado"), ""), 404);
   let trocas: Troca[] = [];
   try {
     trocas = JSON.parse(m.trocas);

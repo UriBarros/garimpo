@@ -1,0 +1,5 @@
+# Segredos e dados ficam fora da imagem.
+.env
+node_modules
+.DS_Store
+.vozes

@@ -85,7 +85,7 @@ function placeFromSeed(seed: unknown[], base: { segment: string; locality: strin
   const mapsUrl = chij
     ? `https://www.google.com/maps/search/?api=1&query=${nome}&query_place_id=${chij}`
     : `https://www.google.com/maps/place/${nome}/data=!4m2!3m1!1s${hexId}`;
-  const fechado = (Array.isArray(seed[88]) ? JSON.stringify(seed[88]) : "").match(/Fechado permanentemente|Permanently closed/i);
+  const fechado = (Array.isArray(seed[88]) ? JSON.stringify(seed[88]) : "").match(/Fechado permanentemente|Permanently closed|Cerrado (?:permanente|definitiva)mente/i);
   return {
     hexId,
     companyName,

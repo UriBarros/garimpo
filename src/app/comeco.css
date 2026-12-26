@@ -1,0 +1,102 @@
+/* Primeira conta e quadro de versão nova: o céu e o terreno do painel, um passo por tela. */
+.co { display: flex; flex-direction: column; min-height: 100svh; padding: 20px 28px 0; }
+.painel .co { padding-bottom: calc(max(220px, 16vw)); }
+.co > header { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; align-items: center; gap: 24px; min-height: 60px; } .co > header > :last-child { justify-self: end; }
+/* A trilha daqui já é a rota: a do mapa sai de cena. */
+.painel:has(.co) :is(.gz-rota, .gz-ponto, .gz-x) { display: none; }
+.co > section { display: grid; flex: 1; place-items: center; padding: 34px 0; }
+.co-idioma { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; padding: 0 14px; border-radius: 99px; background: var(--vidro); box-shadow: inset 0 0 0 1px var(--beira); }
+.co-idioma select { background: transparent; font-size: 15px; font-weight: 500; color: var(--tinta); cursor: pointer; } .co-idioma option { color: #15181d; background: #fff; }
+.co-idioma:focus-within { outline: 2px solid var(--foco); outline-offset: 2px; } .co-idioma select:focus-visible { outline: none; }
+
+.co-trilha { position: relative; height: 60px; margin: 0 27px; } .co-trilha::before { content: ""; position: absolute; left: 0; right: 0; bottom: 9px; border-bottom: 3px dotted light-dark(#b4531c, #f3bd45); opacity: .5; }
+.co-trilha li { position: absolute; bottom: 4px; width: 13px; height: 13px; margin-left: -6.5px; transform: rotate(45deg); border-radius: 3px; background: light-dark(#cbb9a0, #59598a); } .co-trilha li.is-feito, .co-trilha li[aria-current] { background: light-dark(#e9ac1f, #f3bd45); }
+.co-veio { position: absolute; left: 0; right: 0; bottom: 9px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #d98a16, #f3bd45); transform: scaleX(var(--cheio)); transform-origin: left; }
+/* Da largura da trilha: assim ela anda por transform, sem recalcular a página. */
+.co-anda { position: absolute; inset: auto 0 12px; transform: translateX(var(--ate)); pointer-events: none; } .co-anda > span { display: block; width: 54px; margin-left: -27px; }
+
+.co-passo { display: flex; flex-direction: column; align-items: center; gap: 22px; width: 100%; max-width: 620px; text-align: center; } .co-passo.is-largo { max-width: 1040px; } .co-passo.is-estreito { max-width: 460px; }
+.co-passo h1 { max-width: 17ch; font-size: clamp(38px, 5.6vw, 68px); font-weight: 500; line-height: 1; letter-spacing: -.045em; overflow-wrap: anywhere; } .is-largo h1 { max-width: 24ch; }
+.co-passo > p { max-width: 44ch; font-size: 18px; color: var(--tinta-2); } .co-passo small { max-width: 60ch; text-wrap: balance; font-size: 14.5px; color: var(--tinta-2); }
+.co-passo .btn { border-radius: 99px; } .co-segue { min-width: 230px; } .co-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.co-passo form { width: 100%; text-align: left; } .co-passo form:not(:has(label)) { text-align: center; } .co-caixa { width: 100%; padding: 28px; border-radius: 34px; background: var(--vidro-2); box-shadow: inset 0 0 0 1px var(--beira); }
+
+.co-ola { gap: 54px; } .co-ola h1 { display: grid; place-items: center; min-height: 1.5em; max-width: none; font-size: clamp(76px, 15vw, 190px); line-height: 1.2; letter-spacing: -.06em; }
+.co-ola h1 span { padding: 0 .08em; background: linear-gradient(100deg, light-dark(#d4551a, #ffd98a), light-dark(#e0a11a, #f3bd45) 55%, light-dark(#8a4fc4, #c3a4ff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.co-linguas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; } .co-linguas button { display: flex; align-items: center; justify-content: space-between; gap: 22px; min-width: 186px; min-height: 66px; padding: 0 24px; border-radius: 99px; background: var(--vidro-2); box-shadow: inset 0 0 0 1px var(--beira); cursor: pointer; }
+.co-linguas b { font-family: var(--font-display); font-size: 21px; font-weight: 500; letter-spacing: -.02em; } .co-linguas button:hover, .co-linguas button:focus-visible { background: #f3bd45; color: #1b1508; } .co-linguas button:disabled { opacity: .6; cursor: progress; }
+
+.co-foto { width: 132px; height: 132px; border-radius: 44px; object-fit: cover; background: var(--rebaixo); box-shadow: 0 0 0 5px #f3bd45; }
+.co-x { display: inline-flex; align-items: center; gap: 14px; min-height: 68px; padding: 0 30px 0 18px; border-radius: 99px; background: #f3bd45; color: #1b1508; font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -.02em; } .co-x:hover { background: #ffcf62; }
+.co-x.is-aberto { min-height: 52px; padding: 0 22px 0 12px; background: var(--vidro-2); box-shadow: inset 0 0 0 1px var(--beira); color: var(--tinta); font-size: 17px; }
+.co-pais { max-width: 420px; min-height: 64px; border-radius: 99px; padding-inline: 26px; font-size: 20px; }
+.co-novo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; } .co-novo li { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 24px; border-radius: 34px; background-color: var(--vidro-2); box-shadow: inset 0 0 0 1px var(--beira); }
+.co-novo strong { max-width: 26ch; text-wrap: balance; font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.15; letter-spacing: -.025em; } .co-novo svg { color: light-dark(#b4531c, #f3bd45); }
+.co-passo > .co-produto { display: grid; gap: 4px; padding: 26px 38px; border-radius: 34px; background-color: var(--vidro-2); box-shadow: inset 0 0 0 1px var(--beira); color: var(--tinta); } .co-produto strong { font-family: var(--font-display); font-size: 27px; font-weight: 500; line-height: 1.15; }
+.co-ligadas { display: grid; gap: 8px; width: 100%; } .co-ligadas li { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 24px; border-radius: 22px; background: var(--vidro-2); font-size: 17px; font-weight: 500; }
+
+
+.co-titulo > span { display: inline-block; overflow: hidden; vertical-align: top; padding: .08em .05em .2em; margin: -.08em -.05em -.2em; } .co-titulo > span > span { display: inline-block; }
+.co-x { position: relative; } .co-x > * { position: relative; }
+.co-estouro { position: absolute !important; inset: 50% auto auto 50%; pointer-events: none; } .co-chuva { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.co-poeira { position: absolute; inset: auto 0 0; height: 60vh; overflow: hidden; pointer-events: none; } .co { position: relative; overflow-x: clip; } .co > header, .co > section { position: relative; z-index: 1; }
+:is(.co-estouro, .co-chuva, .co-poeira) i { position: absolute; width: var(--t); height: var(--t); border-radius: 28%; background: linear-gradient(135deg, #ffe39a, #f3bd45 45%, #c97a12); opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .co { --sai: cubic-bezier(.23, 1, .32, 1); --anda: cubic-bezier(.77, 0, .175, 1); }
+  .co > section, .co-passo { transition: opacity .2s var(--sai), transform .2s var(--sai); } .co > section[data-saindo], .co-passo[data-indo] { opacity: 0; transform: translateY(-14px); }
+
+  /* a trilha: anda pulando, o ouro vem atrás e o passo acende quando ela chega */
+  .co-anda { animation: co-anda 1.1s var(--anda); } .co-anda > span { animation: co-pula .275s ease-in-out 4 alternate, co-pousa .4s 1.1s var(--sai); }
+  .co-veio { animation: co-enche 1.1s var(--anda); } .co-trilha li[aria-current] { animation: co-acende .55s .95s var(--sai) backwards; }
+
+  /* cada peça entra depois da outra */
+  .co-passo > * { animation: co-chega .6s var(--sai) backwards; } .co-passo > :nth-child(2) { animation-delay: .12s; } .co-passo > :nth-child(3) { animation-delay: .24s; } .co-passo > :nth-child(4) { animation-delay: .32s; } .co-passo > :nth-child(n + 5) { animation-delay: .4s; }
+  .co-passo > :is(.co-titulo, .co-chuva) { animation: none; } .co-titulo > span > span { animation: co-palavra .7s calc(var(--i) * 65ms) var(--sai) backwards; }
+
+  .co-passo.co-ola > h1 { animation: none; } .co-ola h1 span { animation: co-escreve 2.2s linear both; } .co-ola h1 span:lang(ar) { animation-name: co-escreve-dir; }
+  .co-linguas button { animation: co-chega .6s var(--sai) backwards; } .co-linguas button:nth-child(1) { animation-delay: .35s; } .co-linguas button:nth-child(2) { animation-delay: .43s; } .co-linguas button:nth-child(3) { animation-delay: .51s; }
+
+  .co-passo > .co-foto { animation: co-foto .8s var(--sai) backwards; }
+  .co-x:not(.is-aberto) { overflow: hidden; } .co-x:not(.is-aberto)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .75) 50%, transparent 65%); transform: translateX(-110%); animation: co-lustre 3.2s 1.2s var(--anda) infinite; }
+  .co-estouro i { animation: co-estoura .95s var(--sai) both; } .co-segue.is-acordou { animation: co-acorda .5s var(--sai); }
+  .co-chuva i { top: -30px; animation: co-chove 1.9s cubic-bezier(.45, .05, .75, .6) backwards; } .co-poeira i { bottom: 0; animation: co-sobe var(--v) linear infinite; }
+
+  /* novidades: os cards viram e cada ícone faz o seu gesto */
+  .co-passo > .co-novo, .co-passo > .co-ligadas { animation: none; } .co-novo li { animation: co-vira .7s calc(.25s + var(--i) * 90ms) var(--sai) backwards; } .co-ligadas li { animation: co-chega .55s calc(.25s + var(--i) * 80ms) var(--sai) backwards; }
+  .co-novo svg { animation: co-gesto .8s calc(.75s + var(--i) * 140ms) ease-in-out 2; } .co-novo [data-icone="rastro"] svg, .co-novo [data-icone="bussola"] svg { animation-name: co-gira; animation-iteration-count: 1; } .co-novo [data-icone="chama"] svg { transform-origin: 50% 90%; animation-name: co-fogo; }
+  .co-ligadas svg { animation: co-marca .5s calc(.6s + var(--i) * 80ms) var(--sai) backwards; } .co-passo > .co-produto { animation: co-cai .75s .2s var(--sai) backwards; }
+
+  /* o cenário acorda: só no passo a passo, e quase tudo uma vez só */
+  .painel:has(.co) .gz-vagao { animation: co-vagao 2s .2s var(--sai) backwards; } .painel:has(.co) .gz-bandeira { transform-box: fill-box; transform-origin: left center; animation: co-bandeira .9s ease-in-out 6 alternate; }
+
+  .co .btn, .co-x, .co-linguas button { transition: transform .16s var(--sai), background-color .2s ease, opacity .3s ease; } :is(.co .btn, .co-x, .co-linguas button):active:not(:disabled) { transform: scale(.97); }
+  .co-linguas svg { transition: transform .2s var(--sai); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) { .co-linguas button:hover svg { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .co-estouro, .co-chuva, .co-poeira { display: none; } .co-passo { animation: co-surge .2s ease; } }
+
+@keyframes co-marca { from { opacity: 0; transform: scale(.9) rotate(-20deg); } 50% { transform: scale(1.35); } }
+@keyframes co-surge { from { opacity: 0; } }
+@keyframes co-chega { from { opacity: 0; transform: translateY(22px); } }
+@keyframes co-palavra { from { opacity: 0; transform: translateY(100%) rotate(5deg); } }
+@keyframes co-anda { from { transform: translateX(var(--de)); } } @keyframes co-enche { from { transform: scaleX(var(--antes)); } }
+@keyframes co-pula { to { transform: translateY(-9px) rotate(7deg); } } @keyframes co-pousa { 35% { transform: scale(1.1, .86) translateY(4px); } }
+@keyframes co-acende { from { transform: rotate(45deg) scale(.95); } 45% { transform: rotate(225deg) scale(1.9); } }
+@keyframes co-escreve { 0% { opacity: 1; clip-path: inset(-10% 100% -10% 0); } 32%, 86% { opacity: 1; clip-path: inset(-10% -4% -10% 0); transform: none; } 100% { opacity: 0; clip-path: inset(-10% -4% -10% 0); transform: translateY(-14px); } }
+@keyframes co-escreve-dir { 0% { opacity: 1; clip-path: inset(-10% 0 -10% 100%); } 32%, 86% { opacity: 1; clip-path: inset(-10% 0 -10% -4%); transform: none; } 100% { opacity: 0; clip-path: inset(-10% 0 -10% -4%); transform: translateY(-14px); } }
+@keyframes co-foto { from { opacity: 0; transform: scale(.9) rotate(-14deg); } 55% { transform: scale(1.05) rotate(3deg); } }
+@keyframes co-lustre { 30%, 100% { transform: translateX(110%); } }
+@keyframes co-estoura { from { opacity: 1; transform: rotate(var(--a)) translateX(20px); } 60% { opacity: 1; } to { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) rotate(var(--g)); } }
+@keyframes co-acorda { 40% { transform: scale(1.07); } }
+@keyframes co-chove { from { opacity: 1; transform: none; } 85% { opacity: 1; } to { opacity: 0; transform: translateY(105vh) rotate(var(--g)); } }
+@keyframes co-sobe { 0% { opacity: 0; transform: none; } 15%, 60% { opacity: .75; } 100% { opacity: 0; transform: translate(26px, -52vh) rotate(200deg); } }
+@keyframes co-vira { from { opacity: 0; transform: perspective(900px) translateY(40px) rotateX(-38deg); } }
+@keyframes co-gesto { 30% { transform: rotate(-14deg) scale(1.12); } 70% { transform: rotate(12deg) scale(1.12); } } @keyframes co-gira { to { transform: rotate(360deg); } } @keyframes co-fogo { 35% { transform: scale(.92, 1.25); } 70% { transform: scale(1.1, .92); } }
+@keyframes co-cai { from { opacity: 0; transform: translateY(-70px) rotate(-5deg); } 60% { transform: translateY(8px) rotate(1.5deg); } }
+@keyframes co-vagao { from { transform: translateX(-330px); } } @keyframes co-bandeira { to { transform: scaleX(.78) skewY(9deg); } }
+@media (max-width: 720px) {
+  .co { padding: 14px 16px 0; } .co > header { grid-template-columns: 1fr auto; gap: 6px 12px; } .co > header > ol { grid-column: 1 / -1; grid-row: 2; }
+  .co-novo { grid-template-columns: minmax(0, 1fr); } .co-novo li { flex-direction: row; padding: 18px 22px; text-align: left; } .co-novo strong { font-size: 18px; } .co-novo svg { flex: none; }
+  .co-linguas { width: 100%; flex-direction: column; } .co-ola { gap: 34px; } .co-caixa { padding: 20px; border-radius: 28px; } .painel .co { padding-bottom: 210px; }
+}

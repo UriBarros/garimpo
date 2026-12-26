@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 /**
  * Ogg/Opus sem dependência: é o formato da nota de voz do WhatsApp.
  *
@@ -149,7 +150,7 @@ export function webmParaOgg(webm: Uint8Array): Uint8Array {
     }
     pos = fim;
   }
-  if (!pacotes.length) throw new Error("Gravação sem áudio Opus.");
+  if (!pacotes.length) throw new Error(tr("Gravação sem áudio Opus."));
   const cab = privado && new TextDecoder().decode(privado.subarray(0, 8)) === "OpusHead" ? privado : cabecalhoOpus(canais, 312);
   return montarOgg(pacotes, { cabecalho: cab });
 }

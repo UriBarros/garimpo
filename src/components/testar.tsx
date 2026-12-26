@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { useState, useTransition } from "react";
 
 import { testarConexao } from "@/acoes/conexoes";
@@ -10,7 +11,7 @@ export function BotaoTestar({ grupo, provedor }: { grupo: string; provedor: stri
   return (
     <>
       <button type="button" className="btn btn-linha" disabled={rodando} onClick={() => iniciar(async () => setR(await testarConexao(grupo, provedor)))}>
-        {rodando ? "Testando…" : "Só testar"}
+        {rodando ? tr("Testando…") : tr("Só testar")}
       </button>
       {r && <span className={`text-[14px] ${r.ok ? "text-ok" : "text-erro"}`}>{r.mensagem}</span>}
     </>

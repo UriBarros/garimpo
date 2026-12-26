@@ -1,5 +1,6 @@
 "use client";
 
+import { local, relogio, tr } from "@/lib/i18n";
 import { Check, ChevronLeft, ChevronRight, Clock, Crosshair, ExternalLink, Flame, Globe, History, MapPin, Phone, Search, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,13 +35,13 @@ type Etapa = "ENCONTRADO" | "CONTATADO" | "RESPONDEU" | "FECHADO" | "DESCARTADO"
 type Ordem = "chance" | "recentes" | "vistos";
 type Status = "todos" | "virgem" | "esteira";
 
-const data = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Sao_Paulo" });
-const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const data = (iso: string) => new Date(iso).toLocaleDateString(local(), { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: relogio() });
+const dataHora = (iso: string) => new Date(iso).toLocaleString(local(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: relogio() });
 
 type LugarPista = LugarBusca & { pista: Pista };
 
-export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cortado, pesoSite = "forte", buscaInicial }: { pistas: Pista[]; buscas: BuscaResumo[]; total: number; cortado: boolean; pesoSite?: "forte" | "medio" | "neutro"; buscaInicial?: string }) {
-  // Voltou para a aba (ex.: buscou no Rastro em outra aba): puxa o que chegou de novo, no máximo a cada 15 s.
+export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cortado, pesoSite = "forte", buscaInicial, semSiteInicial = false }: { pistas: Pista[]; buscas: BuscaResumo[]; total: number; cortado: boolean; pesoSite?: "forte" | "medio" | "neutro"; buscaInicial?: string; semSiteInicial?: boolean }) {
+  // Voltou para a aba (ex.: um agente buscou pela API): puxa o que chegou de novo, no máximo a cada 15 s.
   const roteador = useRouter();
   useEffect(() => {
     let ultima = Date.now();
@@ -64,13 +65,13 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     setBuscas(buscasIniciais);
   }
   const [aba, setAba] = useState<"lugares" | "buscas">("lugares");
-  // Veio do Rastro com ?busca=: já abre filtrado naquela busca.
+  // Acabou de buscar (?busca=): abre filtrado naquela busca.
   const [buscaId, setBuscaId] = useState<string>(buscaInicial && buscasIniciais.some((b) => b.id === buscaInicial) ? buscaInicial : "todas");
   const [cidade, setCidade] = useState<string>("todas");
   const [texto, setTexto] = useState("");
   const [status, setStatus] = useState<Status>("todos");
   const [soQuentes, setSoQuentes] = useState(false);
-  const [soSemSite, setSoSemSite] = useState(false);
+  const [soSemSite, setSoSemSite] = useState(semSiteInicial);
   const [soCelular, setSoCelular] = useState(false);
   const [ordem, setOrdem] = useState<Ordem>("chance");
 
@@ -88,7 +89,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     setTimeout(() => setAviso((a) => (a?.texto === texto ? null : a)), 4000);
   };
   /** Ação do servidor nunca derruba a página: erro vira aviso. */
-  const falhou = (e: unknown) => avisar(e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? `Não deu certo: ${e.message}` : "Não deu certo. Sua sessão pode ter expirado: recarregue a página.", true);
+  const falhou = (e: unknown) => avisar(e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? tr("Não deu certo: {0}", e.message) : tr("Não deu certo. Sua sessão pode ter expirado: recarregue a página."), true);
 
   const categoriasConhecidas = useMemo(() => pistas.map((p) => p.categoria), [pistas]);
   const buscaPorId = useMemo(() => new Map(buscas.map((b) => [b.id, b])), [buscas]);
@@ -183,20 +184,6 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
   const noMapa = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null).slice(0, MAX_MAPA), [filtrados]);
   const comPin = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null).length, [filtrados]);
 
-  const placar = useMemo(() => {
-    let virgensQuentes = 0;
-    let esteira = 0;
-    let clientes = 0;
-    for (const l of todos) {
-      const st = statusTerritorial(etapaDe(l));
-      if (st === "virgem" && (ehQuente(l) || scoreOportunidade(l, pesoSite) >= 75)) virgensQuentes++;
-      else if (st === "cliente") clientes++;
-      if (st !== "virgem") esteira++;
-    }
-    return { virgensQuentes, esteira, clientes };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todos, statusOverrides, adicionados]);
-
   function aoAdicionar(lugar: LugarBusca) {
     const l = lugar as LugarPista;
     const id = idLugar(l);
@@ -204,8 +191,8 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     iniciar(async () => {
       try {
         const r = await adicionarLugar(semExtras(l), l.pista.cidade ?? "");
-        if (!r?.ok) avisar(r?.mensagem || "Não entrou na esteira.", true);
-        else avisar(`${l.nome}: ${r.mensagem ?? "entrou na esteira."}`);
+        if (!r?.ok) avisar(r?.mensagem || tr("Não entrou na esteira."), true);
+        else avisar(`${l.nome}: ${r.mensagem ?? tr("entrou na esteira.")}`);
         if (r?.ok && r.dados?.id) {
           const nid = String(r.dados.id);
           setAdicionados((prev) => ({ ...prev, [id]: nid }));
@@ -227,8 +214,8 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     iniciar(async () => {
       try {
         const r = await marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, existente);
-        if (!r?.ok) avisar(r?.mensagem || "Não deu para marcar.", true);
-        else avisar(`${l.nome}: ${{ ENCONTRADO: "na esteira", CONTATADO: "marcado como abordado", RESPONDEU: "marcado como respondeu", FECHADO: "virou cliente", DESCARTADO: "descartado" }[etapa]}.`);
+        if (!r?.ok) avisar(r?.mensagem || tr("Não deu para marcar."), true);
+        else avisar(`${l.nome}: ${{ ENCONTRADO: tr("na esteira"), CONTATADO: tr("marcado como abordado"), RESPONDEU: tr("marcado como respondeu"), FECHADO: tr("virou cliente"), DESCARTADO: "descartado" }[etapa]}.`);
         if (r?.ok && r.dados?.id) {
           const nid = String(r.dados.id);
           setAdicionados((prev) => ({ ...prev, [id]: nid }));
@@ -258,8 +245,8 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     iniciar(async () => {
       try {
         const r = await apagarBusca(id);
-        if (!r?.ok) throw new Error(r?.mensagem || "busca não apagada");
-        avisar("Busca apagada. Os lugares que estão na esteira continuam aqui.");
+        if (!r?.ok) throw new Error(r?.mensagem || tr("busca não apagada"));
+        avisar(tr("Busca apagada. Os lugares que estão na esteira continuam aqui."));
       } catch (e) {
         // Volta como estava: a tela não pode mostrar apagado o que o servidor não apagou.
         setApagados((prev) => {
@@ -280,6 +267,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
   if (pag.chave !== chaveFiltro) setPag({ chave: chaveFiltro, n: 0 });
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
   const pagina = pag.chave === chaveFiltro ? Math.min(pag.n, totalPaginas - 1) : 0;
+  const mapaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
   const irPara = (n: number) => {
     setPag({ chave: chaveFiltro, n });
@@ -331,7 +319,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     const ondeApareceu = p.buscas.map((id) => buscaPorId.get(id)).filter((b): b is BuscaResumo => !!b);
     const eAlvo = mira.aberta && mira.alvo?.id === idLugar(lugar);
     return (
-      <div className="mt-3 border-t border-linha pt-2.5 text-[12px] text-tinta-2">
+      <div className="mt-3 border-t border-linha pt-2.5 text-[13px] text-tinta-2">
         {lugar.latitude != null && (
           <button
             type="button"
@@ -340,13 +328,13 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
             className={`btn btn-sm mb-3 w-full ${eAlvo ? "btn-linha" : "btn-acao"}`}
             style={eAlvo ? { borderColor: "#f97316", color: "#f97316" } : undefined}
           >
-            <Crosshair className="h-3.5 w-3.5" /> {eAlvo ? "É o alvo: ajuste a mira embaixo do mapa" : "Garimpar ao redor deste"}
+            <Crosshair className="h-3.5 w-3.5" /> {eAlvo ? tr("É o alvo: ajuste a mira embaixo do mapa") : tr("Garimpar ao redor deste")}
           </button>
         )}
-        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-tinta-3">Pistas</p>
+        <p className="mb-1.5 text-[13px] font-semibold text-tinta-2">{tr("Pistas")}</p>
         <p>
-          Apareceu em <b className="num font-semibold text-tinta">{p.vezes}</b> {p.vezes === 1 ? "busca" : "buscas"} · visto pela 1ª vez em{" "}
-          <span className="num">{data(p.primeiraVez)}</span>
+          {tr("Apareceu em")}{" "}<b className="num font-semibold text-tinta">{p.vezes}</b>{" "}{tr("{0} · visto pela 1ª vez em", p.vezes === 1 ? "busca" : "buscas")}
+          {" "}<span className="num">{data(p.primeiraVez)}</span>
         </p>
         {p.fontes.length > 0 && (
           <p className="mt-1">
@@ -355,16 +343,16 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
                 <IconeFonte key={f} id={f} tamanho={10} />
               ))}
             </span>
-            Achado por {p.fontes.map((f) => NOME_FONTE[f] ?? f).join(", ")}
-            {p.fontes.length > 1 && <span className="text-ok"> · confirmado em {p.fontes.length} fontes</span>}
+            {tr("Achado por {0}", p.fontes.map((f) => NOME_FONTE[f] ?? f).join(", "))}
+            {p.fontes.length > 1 && <span className="text-ok">{" "}{tr("· confirmado em {0} fontes", p.fontes.length)}</span>}
           </p>
         )}
         {ondeApareceu.length > 0 && (
           <ul className="mt-1.5 space-y-0.5">
             {ondeApareceu.slice(0, 4).map((b) => (
               <li key={b.id}>
-                <button type="button" onClick={() => verBusca(b.id)} className="link text-left text-[12px]">
-                  “{b.termo}” em {b.cidade}
+                <button type="button" onClick={() => verBusca(b.id)} className="link text-left text-[13px]">
+                  {tr("“{0}” em {1}", b.termo, b.cidade)}
                 </button>{" "}
                 <span className="num text-tinta-3">{data(b.criadaEm)}</span>
               </li>
@@ -375,32 +363,9 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     );
   };
 
-  if (!todos.length) {
-    return (
-      <div className="caixa flex flex-col items-start gap-3 p-8">
-        <p className="display text-[20px]">Nada garimpado ainda</p>
-        <p className="max-w-[520px] text-[14px] text-tinta-3">
-          Toda busca no Rastro fica guardada aqui, com todos os lugares que ela trouxe, mesmo os que você não pôs na esteira. Com o tempo vira o mapa de onde você já
-          procurou e de quem ainda ninguém abordou.
-        </p>
-        <Link href="/rastro" className="btn btn-acao">
-          Fazer a primeira busca
-        </Link>
-      </div>
-    );
-  }
-
+  if (!todos.length) return null;
 
   const buscaAtiva = buscaId !== "todas" ? buscaPorId.get(buscaId) : undefined;
-
-  const placar_itens = [
-    ["lugares", total],
-    ["buscas", buscas.length],
-    [cidades.length === 1 ? "cidade" : "cidades", cidades.length],
-    ["virgens quentes", placar.virgensQuentes],
-    ["na esteira", placar.esteira],
-    [placar.clientes === 1 ? "cliente" : "clientes", placar.clientes],
-  ] as const;
 
   return (
     <div className="space-y-5">
@@ -414,22 +379,16 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
           {aviso.texto}
         </div>
       )}
-      {/* Placar em uma linha */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-tinta-3">
-          {placar_itens.map(([rotulo, valor]) => (
-            <span key={rotulo}>
-              <b className="num font-semibold text-tinta">{valor.toLocaleString("pt-BR")}</b> {rotulo}
-            </span>
-          ))}
-        </p>
-        <button type="button" className="btn btn-acao btn-sm" onClick={() => abrirMira(selecionadoId ? todos.find((x) => idLugar(x) === selecionadoId) : null)} aria-expanded={mira.aberta}>
-          <Crosshair className="h-3.5 w-3.5" /> Garimpar mais
+        <h2 className="text-[28px] font-medium leading-tight tracking-[-0.035em]">
+          {tr("{0} {1} em {2} {3}", total.toLocaleString(local()), total === 1 ? tr("lugar achado") : tr("lugares achados"), cidades.length, cidades.length === 1 ? "cidade" : "cidades")}
+        </h2>
+        <button type="button" className="btn btn-acao" onClick={() => abrirMira(selecionadoId ? todos.find((x) => idLugar(x) === selecionadoId) : null)} aria-expanded={mira.aberta}>
+          <Crosshair className="h-4 w-4" />{" "}{tr("Garimpar ao redor")}
         </button>
       </div>
 
-      {/* Mapa primeiro */}
-      <div>
+      <div ref={mapaRef} className="scroll-mt-4">
         <MapaRastro
           lugares={noMapa}
           selecionadoId={selecionadoId}
@@ -449,10 +408,10 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
           alturaClass="h-[440px] md:h-[540px] xl:h-[600px]"
         />
         {(comPin < filtrados.length || comPin > MAX_MAPA || cortado) && (
-          <p className="mt-1.5 text-[12px] text-tinta-3">
-            {comPin < filtrados.length && <>{(filtrados.length - comPin).toLocaleString("pt-BR")} sem coordenada não aparecem no mapa. </>}
-            {comPin > MAX_MAPA && <>Mapa mostrando os {MAX_MAPA} primeiros de {comPin.toLocaleString("pt-BR")}: filtre por cidade ou busca para ver o resto. </>}
-            {cortado && <>Carregados os {pistas.length.toLocaleString("pt-BR")} vistos por último de {total.toLocaleString("pt-BR")}.</>}
+          <p className="mt-1.5 text-[13px] text-tinta-3">
+            {comPin < filtrados.length && <>{tr("{0} sem coordenada não aparecem no mapa.", (filtrados.length - comPin).toLocaleString(local()))}{" "}</>}
+            {comPin > MAX_MAPA && <>{tr("Mapa mostrando os {0} primeiros de {1}: filtre por cidade ou busca para ver o resto.", MAX_MAPA, comPin.toLocaleString(local()))}{" "}</>}
+            {cortado && <>{tr("Carregados os {0} vistos por último de {1}.", pistas.length.toLocaleString(local()), total.toLocaleString(local()))}</>}
           </p>
         )}
       </div>
@@ -477,8 +436,8 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
           <div role="tablist" className="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-linha bg-rebaixo p-0.5 text-[13px] font-medium">
             {(
               [
-                ["lugares", "Lugares", filtrados.length],
-                ["buscas", "Buscas", buscas.length],
+                ["lugares", tr("Lugares"), filtrados.length],
+                ["buscas", tr("Buscas"), buscas.length],
               ] as const
             ).map(([id, rotulo, n]) => (
               <button
@@ -489,7 +448,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
                 onClick={() => setAba(id)}
                 className={`h-full rounded-[8px] px-3 transition-colors ${aba === id ? "bg-superficie text-tinta shadow-sm" : "text-tinta-3 hover:text-tinta"}`}
               >
-                {rotulo} <span className="num text-tinta-3">{n.toLocaleString("pt-BR")}</span>
+                {rotulo} <span className="num text-tinta-3">{n.toLocaleString(local())}</span>
               </button>
             ))}
           </div>
@@ -500,50 +459,48 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
                 type="search"
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="Nome, categoria, rua, telefone…"
+                placeholder={tr("Nome, categoria, rua, telefone…")}
                 className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-tinta-3"
               />
             </label>
           )}
           {aba === "lugares" && temFiltro && (
             <button type="button" onClick={limparFiltros} className="btn btn-fantasma btn-sm h-9 text-tinta-3">
-              Limpar filtros
+              {tr("Limpar filtros")}
             </button>
           )}
         </div>
 
         {aba === "lugares" && (
           <div className="flex flex-wrap items-center gap-2 border-t border-linha pt-3">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-3">Filtrar</span>
-            <Seletor valor={cidade} aoMudar={setCidade} rotulo="Cidade">
-              <option value="todas">Todas as cidades</option>
+            <Seletor valor={cidade} aoMudar={setCidade} rotulo={tr("Cidade")}>
+              <option value="todas">{tr("Todas as cidades")}</option>
               {cidades.map(([c, n]) => (
                 <option key={c} value={c}>
                   {c} ({n})
                 </option>
               ))}
             </Seletor>
-            <Seletor valor={status} aoMudar={(v) => setStatus(v as Status)} rotulo="Situação">
-              <option value="todos">Virgens e abordados</option>
-              <option value="virgem">Só virgens</option>
-              <option value="esteira">Só na esteira</option>
+            <Seletor valor={status} aoMudar={(v) => setStatus(v as Status)} rotulo={tr("Situação")}>
+              <option value="todos">{tr("Todos")}</option>
+              <option value="virgem">{tr("Ainda não abordados")}</option>
+              <option value="esteira">{tr("Na esteira")}</option>
             </Seletor>
             <span className="mx-1 hidden h-5 w-px bg-linha sm:block" aria-hidden />
             <Chip ativo={soQuentes} onClick={() => setSoQuentes((v) => !v)}>
-              <Flame className="h-3.5 w-3.5" /> Quentes
+              <Flame className="h-3.5 w-3.5" />{" "}{tr("Quentes")}
             </Chip>
             <Chip ativo={soSemSite} onClick={() => setSoSemSite((v) => !v)}>
-              <Globe className="h-3.5 w-3.5" /> Sem site
+              <Globe className="h-3.5 w-3.5" />{" "}{tr("Sem site")}
             </Chip>
             <Chip ativo={soCelular} onClick={() => setSoCelular((v) => !v)}>
-              <Phone className="h-3.5 w-3.5" /> Celular
+              <Phone className="h-3.5 w-3.5" />{" "}{tr("Celular")}
             </Chip>
             <span className="ml-auto flex items-center gap-2">
-              <span className="text-[12px] text-tinta-3">Ordem</span>
-              <Seletor valor={ordem} aoMudar={(v) => setOrdem(v as Ordem)} rotulo="Ordem">
-                <option value="chance">Maior chance</option>
-                <option value="recentes">Vistos por último</option>
-                <option value="vistos">Mais vezes vistos</option>
+              <Seletor valor={ordem} aoMudar={(v) => setOrdem(v as Ordem)} rotulo={tr("Ordem")}>
+                <option value="chance">{tr("Maior chance")}</option>
+                <option value="recentes">{tr("Vistos por último")}</option>
+                <option value="vistos">{tr("Mais vezes vistos")}</option>
               </Seletor>
             </span>
           </div>
@@ -553,16 +510,16 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
       {buscaAtiva && (
         <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-acao/30 bg-acao-suave px-3 py-2 text-[13px] text-acao">
           <History className="h-4 w-4" />
-          Só a busca “{buscaAtiva.termo}” em {buscaAtiva.cidade}, de {dataHora(buscaAtiva.criadaEm)}
+          {tr("Só a busca “{0}” em {1}, de {2}", buscaAtiva.termo, buscaAtiva.cidade, dataHora(buscaAtiva.criadaEm))}
           <button type="button" onClick={() => setBuscaId("todas")} className="link ml-auto text-[13px] text-acao">
-            Ver tudo
+            {tr("Ver tudo")}
           </button>
         </div>
       )}
 
       {aba === "lugares" ? (
         <>
-          {filtrados.length === 0 && <p className="caixa p-5 text-[14px] text-tinta-3">Nenhum lugar com esses filtros.</p>}
+          {filtrados.length === 0 && <p className="caixa p-5 text-[14px] text-tinta-3">{tr("Nenhum lugar com esses filtros.")}</p>}
           <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {daPagina.map((l) => {
               const id = idLugar(l);
@@ -579,7 +536,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
                   aoDestacar={(sim) => setDestacadoId(sim ? id : null)}
                   aoFocar={() => {
                     setSelecionadoId(id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    mapaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
                   aoAdicionar={() => aoAdicionar(l)}
                 />
@@ -591,7 +548,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
       ) : (
         <ol className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {buscas.map((b) => (
-            <LinhaBusca key={b.id} busca={b} ativa={b.id === buscaId} aoVer={() => { verBusca(b.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} aoApagar={() => aoApagarBusca(b.id)} />
+            <LinhaBusca key={b.id} busca={b} ativa={b.id === buscaId} aoVer={() => { verBusca(b.id); mapaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aoApagar={() => aoApagarBusca(b.id)} />
           ))}
         </ol>
       )}
@@ -616,12 +573,12 @@ function Paginacao({ pagina, total, itens, porPagina, aoIr }: { pagina: number; 
   const ate = Math.min(itens, (pagina + 1) * porPagina);
   const botao = "grid h-8 min-w-8 place-items-center rounded-[8px] px-2 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40";
   return (
-    <nav aria-label="Páginas" className="flex flex-wrap items-center justify-between gap-3 pt-1">
-      <p className="num text-[12px] text-tinta-3">
-        {de.toLocaleString("pt-BR")}–{ate.toLocaleString("pt-BR")} de {itens.toLocaleString("pt-BR")}
+    <nav aria-label={tr("Páginas")} className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <p className="num text-[13px] text-tinta-3">
+        {tr("{0}–{1} de {2}", de.toLocaleString(local()), ate.toLocaleString(local()), itens.toLocaleString(local()))}
       </p>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => aoIr(pagina - 1)} disabled={pagina === 0} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label="Página anterior">
+        <button type="button" onClick={() => aoIr(pagina - 1)} disabled={pagina === 0} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label={tr("Página anterior")}>
           <ChevronLeft className="h-4 w-4" />
         </button>
         {nums.map((n, i) =>
@@ -641,7 +598,7 @@ function Paginacao({ pagina, total, itens, porPagina, aoIr }: { pagina: number; 
             </button>
           ),
         )}
-        <button type="button" onClick={() => aoIr(pagina + 1)} disabled={pagina >= total - 1} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label="Próxima página">
+        <button type="button" onClick={() => aoIr(pagina + 1)} disabled={pagina >= total - 1} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label={tr("Próxima página")}>
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
@@ -685,9 +642,9 @@ function LinhaBusca({ busca: b, ativa, aoVer, aoApagar }: { busca: BuscaResumo; 
       <div className="flex items-start justify-between gap-2">
         <button type="button" onClick={aoVer} className="min-w-0 text-left">
           <p className="display truncate text-[15px] leading-snug">
-            {b.termo} <span className="text-tinta-3">em {b.cidade}</span>
+            {b.termo} <span className="text-tinta-3">{tr("em {0}", b.cidade)}</span>
           </p>
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-tinta-3">
+          <p className="mt-0.5 flex items-center gap-1 text-[13px] text-tinta-3">
             <Clock className="h-3 w-3" />
             <span className="num">{dataHora(b.criadaEm)}</span>
             {b.autor && <> · {b.autor}</>}
@@ -702,24 +659,24 @@ function LinhaBusca({ busca: b, ativa, aoVer, aoApagar }: { busca: BuscaResumo; 
               setTimeout(() => setArmado(false), 3000);
             }
           }}
-          className={`shrink-0 rounded-lg px-2 py-1 text-[12px] ${armado ? "bg-erro-suave font-semibold text-erro" : "text-tinta-3 hover:bg-rebaixo hover:text-tinta"}`}
-          aria-label={`Apagar busca ${b.termo}`}
+          className={`shrink-0 rounded-lg px-2 py-1 text-[13px] ${armado ? "bg-erro-suave font-semibold text-erro" : "text-tinta-3 hover:bg-rebaixo hover:text-tinta"}`}
+          aria-label={tr("Apagar busca {0}", b.termo)}
         >
-          {armado ? "Apagar?" : <Trash2 className="h-3.5 w-3.5" />}
+          {armado ? tr("Apagar?") : <Trash2 className="h-3.5 w-3.5" />}
         </button>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <span className="selo num">{b.encontrados} achados</span>
-        {b.novos > 0 && <span className="selo selo-ok num">{b.novos} novos</span>}
+        <span className="selo num">{tr("{0} achados", b.encontrados)}</span>
+        {b.novos > 0 && <span className="selo selo-ok num">{tr("{0} novos", b.novos)}</span>}
         {b.fontes.map((f) => (
           <span key={f} className="selo">
             {NOME_FONTE[f] ?? f}
           </span>
         ))}
-        {b.parcial && <span className="selo selo-alerta">parcial</span>}
+        {b.parcial && <span className="selo selo-alerta">{tr("parcial")}</span>}
         {falhas.length > 0 && (
           <span className="selo selo-erro" title={Object.entries(b.erros).map(([f, m]) => `${NOME_FONTE[f] ?? f}: ${m}`).join("\n")}>
-            {falhas.map((f) => NOME_FONTE[f] ?? f).join(", ")} falhou
+            {tr("{0} falhou", falhas.map((f) => NOME_FONTE[f] ?? f).join(", "))}
           </span>
         )}
       </div>
@@ -756,7 +713,7 @@ function CartaoPista({
   const score = scoreOportunidade(lugar, pesoSite);
   const st = statusTerritorial(etapa);
   const site = classificarSite(lugar.site);
-  const rotulo = { cliente: "Cliente", respondeu: "Respondeu", abordado: "Abordado", esteira: "Na esteira", descartado: "Descartado", virgem: null }[st];
+  const rotulo = { cliente: tr("Cliente"), respondeu: tr("Respondeu"), abordado: tr("Abordado"), esteira: tr("Na esteira"), descartado: tr("Descartado"), virgem: null }[st];
 
   return (
     <li
@@ -769,24 +726,24 @@ function CartaoPista({
         <IconeNegocio categoria={lugar.categoria} nome={lugar.nome} />
         <div className="min-w-0 flex-1">
           <p className="display truncate text-[15px] leading-snug">{lugar.nome}</p>
-          <p className="mt-0.5 truncate text-[12px] text-tinta-3">
+          <p className="mt-0.5 truncate text-[13px] text-tinta-3">
             {[lugar.categoria, p.cidade].filter(Boolean).join(" · ")}
           </p>
         </div>
         {lugar.nota !== null && (
-          <span className="num inline-flex shrink-0 items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[12px] font-medium">
+          <span className="num inline-flex shrink-0 items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[13px] font-medium">
             <Star className="h-3 w-3 fill-current text-alerta" />
-            {lugar.nota.toLocaleString("pt-BR")}
+            {lugar.nota.toLocaleString(local())}
           </span>
         )}
       </div>
 
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {rotulo && <span className={`selo font-semibold ${st === "cliente" || st === "respondeu" ? "selo-ok" : st === "abordado" ? "selo-alerta" : ""}`}>{rotulo}</span>}
-        <span className={`selo num ${score >= 78 ? "selo-ok" : ""}`}>{score}% chance</span>
+        <span className={`selo num ${score >= 78 ? "selo-ok" : ""}`}>{tr("{0}% chance", score)}</span>
         {site.tipo === "nenhum" ? (
           <span className="selo selo-ok">
-            <Globe className="h-3 w-3" /> sem site
+            <Globe className="h-3 w-3" />{" "}{tr("sem site")}
           </span>
         ) : (
           <a href={site.url} target="_blank" rel="noopener noreferrer" title={site.url} onClick={(e) => e.stopPropagation()} className={`selo max-w-full ${site.tipo === "social" ? "selo-ok" : ""}`}>
@@ -795,29 +752,29 @@ function CartaoPista({
           </a>
         )}
         <span className={`selo ${!lugar.telefone ? "selo-erro" : celular ? "" : "selo-alerta"}`}>
-          <Phone className="h-3 w-3" /> {!lugar.telefone ? "sem telefone" : celular ? "celular" : "fixo"}
+          <Phone className="h-3 w-3" /> {!lugar.telefone ? tr("sem telefone") : celular ? "celular" : "fixo"}
         </span>
-        {p.vezes > 1 && <span className="selo num" title="Em quantas buscas apareceu">visto {p.vezes}×</span>}
+        {p.vezes > 1 && <span className="selo num" title={tr("Em quantas buscas apareceu")}>{tr("visto {0}×", p.vezes)}</span>}
       </div>
 
       <div className="mt-auto flex items-center gap-1.5 pt-3" onClick={(e) => e.stopPropagation()}>
         {feitoId ? (
           <Link href={`/negocios/${feitoId}`} className="btn btn-linha btn-sm">
-            <Check className="h-3.5 w-3.5 text-ok" /> Abrir ficha
+            <Check className="h-3.5 w-3.5 text-ok" />{" "}{tr("Abrir ficha")}
           </Link>
         ) : (
           <button type="button" className="btn btn-acao btn-sm" disabled={rodando} onClick={aoAdicionar}>
-            {rodando ? "Salvando…" : "Pôr na esteira"}
+            {rodando ? tr("Salvando…") : tr("Pôr na esteira")}
           </button>
         )}
         <span className="ml-auto flex items-center gap-0.5">
           {temPin && (
-            <button type="button" onClick={aoFocar} title="Ver no mapa" aria-label="Ver no mapa" className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
+            <button type="button" onClick={aoFocar} title={tr("Ver no mapa")} aria-label={tr("Ver no mapa")} className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
               <MapPin className="h-4 w-4" />
             </button>
           )}
           {lugar.linkMaps && (
-            <a href={lugar.linkMaps} target="_blank" rel="noreferrer" title="Abrir no Google Maps" aria-label="Abrir no Google Maps" className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
+            <a href={lugar.linkMaps} target="_blank" rel="noreferrer" title={tr("Abrir no Google Maps")} aria-label={tr("Abrir no Google Maps")} className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
               <ExternalLink className="h-4 w-4" />
             </a>
           )}

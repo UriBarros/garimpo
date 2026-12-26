@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -13,13 +14,21 @@ export function temaAtual(): Tema {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
 }
 
+let vez = 0;
+/** O tema já pedido que o navegador ainda não pôs na tela. */
+let pedido: Tema | null = null;
+
 /**
  * Troca o tema sem piscar: desliga as transições de cor (senão cada elemento muda num ritmo)
- * e, onde o navegador deixa, faz um fade único da tela inteira.
+ * e, onde o navegador deixa, o tema novo se dissolve por cima do antigo.
  */
 export function aplicarTema(t: Tema) {
+  if (t === (pedido ?? temaAtual())) return;
+  pedido = t;
   const raiz = document.documentElement;
+  const minha = ++vez;
   const trocar = () => {
+    if (minha === vez) pedido = null;
     raiz.dataset.tema = t;
     try {
       localStorage.setItem("garimpo:tema", t);
@@ -28,15 +37,15 @@ export function aplicarTema(t: Tema) {
     }
     window.dispatchEvent(new CustomEvent("garimpo:tema", { detail: t }));
   };
+  // Clicou de novo no meio da troca: só a última limpa a tela.
+  const fim = () => requestAnimationFrame(() => requestAnimationFrame(() => minha === vez && raiz.classList.remove("sem-transicao", "tema-abrindo")));
   raiz.classList.add("sem-transicao");
-  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
-  const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fim = () => requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove("sem-transicao")));
-  if (doc.startViewTransition && !reduzir) doc.startViewTransition(trocar).finished.finally(fim);
-  else {
+  if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     trocar();
-    fim();
+    return fim();
   }
+  raiz.classList.add("tema-abrindo");
+  document.startViewTransition(trocar).finished.finally(fim);
 }
 
 /** Acompanha o tema (troca pelo botão, por outra aba ou pelo sistema). */
@@ -62,11 +71,11 @@ export function useTema(): Tema {
 export function PilulaTema({ className = "inline-flex", style }: { className?: string; style?: React.CSSProperties }) {
   const tema = useTema();
   return (
-    <div role="radiogroup" aria-label="Tema" className={`items-center gap-1 rounded-full border border-linha bg-superficie p-1 shadow-[var(--sombra)] ${className}`} style={style}>
+    <div role="radiogroup" aria-label={tr("Tema")} className={`items-center gap-1 rounded-full border border-linha bg-superficie p-1 shadow-[var(--sombra)] ${className}`} style={style}>
       {(
         [
-          ["escuro", "Tema escuro", Moon],
-          ["claro", "Tema claro", Sun],
+          ["escuro", tr("Tema escuro"), Moon],
+          ["claro", tr("Tema claro"), Sun],
         ] as const
       ).map(([id, nome, Ic]) => (
         <button
@@ -76,8 +85,8 @@ export function PilulaTema({ className = "inline-flex", style }: { className?: s
           aria-checked={tema === id}
           aria-label={nome}
           title={nome}
-          onClick={() => tema !== id && aplicarTema(id)}
-          className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${tema === id ? "bg-acao text-acao-texto" : "text-tinta-3 hover:text-tinta"}`}
+          onClick={() => aplicarTema(id)}
+          className={`tema-botao grid h-8 w-8 place-items-center rounded-full transition-colors ${tema === id ? "bg-acao text-acao-texto" : "text-tinta-3 hover:text-tinta"}`}
         >
           <Ic className="h-3.5 w-3.5" />
         </button>

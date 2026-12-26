@@ -28,6 +28,8 @@ class BrowserManager {
     const page = existing || await context.newPage(); this.sessions.set(sessionId, page); return page;
   }
   async release(sessionId: string, page: Page, retain = false) { if (retain) { await page.bringToFront().catch(() => undefined); return; } this.sessions.delete(sessionId); await page.close().catch(() => undefined); this.active--; this.waiters.shift()?.(); }
+  /** Página congelada: fechar faz a busca que esperava por ela terminar com erro, e a fila anda. */
+  async derrubar(sessionId: string) { await this.sessions.get(sessionId)?.close().catch(() => undefined); }
   async focus(sessionId: string) { const page = this.sessions.get(sessionId); if (page && !page.isClosed()) { await page.bringToFront(); return true; } return false; }
   async close() { if (this.context) await (await this.context).close().catch(() => undefined); this.context = undefined; }
   async executablePath() { return chromium.executablePath(); }

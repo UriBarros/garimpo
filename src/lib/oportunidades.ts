@@ -1,3 +1,4 @@
+import { paisAtual } from "@/lib/i18n";
 import "server-only";
 
 import { ligarNaEsteira, migrarHistoricoAntigo } from "@/lib/achados";
@@ -16,6 +17,7 @@ export type Pista = {
   nota: number | null;
   totalAvaliacoes: number | null;
   linkMaps: string | null;
+  pais: string;
   latitude: number | null;
   longitude: number | null;
   fontes: string[];
@@ -46,10 +48,12 @@ export type BuscaResumo = {
 
 const LIMITE_PISTAS = 3000;
 
-export async function carregarOportunidades(filtro: { cidade?: string; buscaId?: string } = {}) {
+export async function carregarOportunidades(filtro: { cidade?: string; buscaId?: string; pais?: string } = {}) {
   await migrarHistoricoAntigo();
   await ligarNaEsteira();
+  const pais = filtro.pais ?? paisAtual();
   const onde = {
+    pais,
     ...(filtro.cidade ? { cidade: filtro.cidade } : {}),
     ...(filtro.buscaId ? { buscas: { some: { buscaId: filtro.buscaId } } } : {}),
   };
@@ -60,7 +64,7 @@ export async function carregarOportunidades(filtro: { cidade?: string; buscaId?:
       take: LIMITE_PISTAS,
       include: { buscas: { select: { buscaId: true, busca: { select: { criadaEm: true } } } } },
     }),
-    db.busca.findMany({ orderBy: { criadaEm: "desc" }, take: 300 }),
+    db.busca.findMany({ where: { pais }, orderBy: { criadaEm: "desc" }, take: 300 }),
     db.achado.count({ where: onde }),
   ]);
   const ids = [...new Set(achados.map((a) => a.negocioId).filter((x): x is string => !!x))];
@@ -83,6 +87,7 @@ export async function carregarOportunidades(filtro: { cidade?: string; buscaId?:
       nota: a.nota,
       totalAvaliacoes: a.avaliacoes,
       linkMaps: a.linkMaps,
+      pais: a.pais,
       latitude: a.latitude,
       longitude: a.longitude,
       fontes: a.fontes.split(",").filter(Boolean),

@@ -1,3 +1,4 @@
+import { local } from "@/lib/i18n";
 /**
  * Modelos de prévia: qualquer página HTML vira modelo.
  *
@@ -27,6 +28,12 @@ export const VARIAVEIS = [
   { id: "foto", rotulo: "Foto (URL)", exemplo: "https://..." },
   { id: "iniciais", rotulo: "Iniciais", exemplo: "BZ" },
   { id: "ano", rotulo: "Ano atual", exemplo: String(new Date().getFullYear()) },
+  { id: "produto", rotulo: "Nome do produto", exemplo: "Caixa kraft para entrega" },
+  { id: "produto_descricao", rotulo: "Descrição do produto", exemplo: "Pacote com 50 caixas." },
+  { id: "produto_preco", rotulo: "Preço do produto", exemplo: "R$ 89,00" },
+  { id: "produto_foto", rotulo: "Foto do produto", exemplo: "" },
+  { id: "produto_link", rotulo: "Página do produto", exemplo: "" },
+  { id: "meu_whatsapp_link", rotulo: "Seu WhatsApp de vendas", exemplo: "https://wa.me/5519998765432" },
 ] as const;
 
 export type Troca = { de: string; para: string };
@@ -73,9 +80,18 @@ export function aplicarTrocas(html: string, trocas: Troca[]): string {
 
 const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** Troca {{x}} pelos valores (escapados); variável sem valor some. */
+const RE_BLOCO = /\{\{#([a-zA-Z_]\w*)\}\}((?:(?!\{\{#)[\s\S])*?)\{\{\/\1\}\}/g;
+
+/** Tira {{#x}}...{{/x}} quando x está vazio, de dentro para fora. Assim negócio sem nota não fica com "nota  no Google". */
+function resolverBlocos(html: string, valores: Record<string, string | null | undefined>): string {
+  let saida = html;
+  for (let i = 0; i < 6 && saida.includes("{{#"); i++) saida = saida.replace(RE_BLOCO, (_, chave: string, miolo: string) => (valores[chave] ? miolo : ""));
+  return saida;
+}
+
+/** Troca {{x}} pelos valores (escapados); variável sem valor some, e {{#x}}bloco{{/x}} só aparece se x tiver valor. */
 export function preencher(html: string, valores: Record<string, string | null | undefined>): string {
-  return html.replace(RE_MARCA, (_, chave: string) => escaparHtml(valores[chave] ?? ""));
+  return resolverBlocos(html, valores).replace(RE_MARCA, (_, chave: string) => escaparHtml(valores[chave] ?? ""));
 }
 
 export type DadosNegocio = {
@@ -112,7 +128,7 @@ export function valoresDoNegocio(n: DadosNegocio): Record<string, string> {
     whatsapp_link: fone ? `https://wa.me/${fone}` : "",
     tel_link: fone ? `tel:+${fone}` : "",
     nota_numero: n.nota ? n.nota.toFixed(1) : "",
-    nota: n.nota ? n.nota.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "",
+    nota: n.nota ? n.nota.toLocaleString(local(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "",
     avaliacoes: n.avaliacoes ? String(n.avaliacoes) : "",
     maps_link: n.linkMaps ?? "",
     site: n.site ?? "",

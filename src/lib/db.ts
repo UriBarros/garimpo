@@ -22,3 +22,6 @@ export const db = global.__db ?? criar();
 if (process.env.NODE_ENV !== "production") global.__db = db;
 
 export const ehSqlite = () => (process.env.DATABASE_URL?.trim() || "file:").startsWith("file:");
+
+/** Busca por texto sem ligar para maiúscula. O SQLite já é assim; o Postgres precisa pedir. */
+export const contem = (q: string) => ({ contains: q, ...(ehSqlite() ? {} : { mode: "insensitive" }) }) as { contains: string };

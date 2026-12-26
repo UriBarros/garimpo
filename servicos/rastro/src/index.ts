@@ -24,8 +24,11 @@ const MAX_BODY_BYTES = 10_000;
 
 type Lugar = { placeId: string | null; nome: string; endereco: string | null; nota: number | null; totalAvaliacoes: number | null; site: string | null; telefone: string | null; linkMaps: string | null; categoria: string | null; latitude: number | null; longitude: number | null };
 
-const buscarSchema = z.object({ nome: z.string().trim().min(2).max(150), cidade: z.string().trim().min(2).max(150) });
+/** Onde procurar e em que língua abrir o Maps. Sem isso (painel antigo), Brasil. */
+const lugarSchema = { pais: z.string().regex(/^[A-Z]{2}$/).default("BR"), idioma: z.enum(["pt-BR", "en", "es"]).default("pt-BR") };
+const buscarSchema = z.object({ nome: z.string().trim().min(2).max(150), cidade: z.string().trim().min(2).max(150), ...lugarSchema });
 const vizinhosSchema = z.object({
+  ...lugarSchema,
   tipo: z.string().trim().min(2).max(100),
   cidade: z.string().trim().min(2).max(150),
   excluir: z.union([z.string().trim().max(500), z.array(z.string().trim().max(500)).max(20)]).optional(),
@@ -66,6 +69,7 @@ function enqueue(job: (isCancelled: () => boolean, found: MapsLead[]) => Promise
       const wait = lastFinishedAt + pauseMs - Date.now();
       if (wait > 0) await sleep(wait);
       let cancelled = false;
+      let presa: NodeJS.Timeout | undefined;
       const found: MapsLead[] = [];
       // A resposta sai na hora com o que já foi lido (ou 504 se nada); a busca recebe o cancelamento
       // e a fila continua presa até ela terminar de fato.
@@ -73,11 +77,13 @@ function enqueue(job: (isCancelled: () => boolean, found: MapsLead[]) => Promise
         cancelled = true;
         if (found.length) resolve({ leads: [...found], parcial: true });
         else reject(new HttpError(504, { motivo: "timeout" }));
+        presa = setTimeout(() => void mapsBrowser.derrubar(SESSION_ID), 15_000);
       }, SEARCH_TIMEOUT_MS);
       try { resolve({ leads: await job(() => cancelled, found), parcial: false }); }
       catch (error) { reject(error); }
       finally {
         clearTimeout(timer);
+        clearTimeout(presa);
         lastFinishedAt = Date.now();
         pauseMs = 5_000 + Math.random() * 10_000;
       }
@@ -131,18 +137,18 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   if (!authorized(req)) return send(res, 401, { motivo: "nao_autorizado" });
 
   if (req.method === "POST" && url.pathname === "/buscar") {
-    const { nome, cidade } = parse(buscarSchema, await readJson(req));
+    const { nome, cidade, pais, idioma } = parse(buscarSchema, await readJson(req));
     takeRateSlot();
-    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: nome, cidade, target: Math.min(5, MAX_RESULTS), isCancelled, found }));
+    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: nome, cidade, pais, idioma, target: Math.min(5, MAX_RESULTS), isCancelled, found }));
     return send(res, 200, { lugares: leads.slice(0, 5).map(toLugar), parcial });
   }
 
   if (req.method === "POST" && url.pathname === "/vizinhos") {
-    const { tipo, cidade, excluir, limite, semSite, perto } = parse(vizinhosSchema, await readJson(req));
+    const { tipo, cidade, excluir, limite, semSite, perto, pais, idioma } = parse(vizinhosSchema, await readJson(req));
     const excluded = new Set((Array.isArray(excluir) ? excluir : excluir ? [excluir] : []).filter(Boolean));
     takeRateSlot();
     // Os excluídos (placeId ou link do Maps) são pulados na lista; o filtro abaixo é a rede de segurança.
-    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: tipo, cidade, target: limite, isCancelled, found, exclude: excluded, semSite, perto }));
+    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: tipo, cidade, pais, idioma, target: limite, isCancelled, found, exclude: excluded, semSite, perto }));
     const lugares = leads.map(toLugar).filter(l => !(l.placeId && excluded.has(l.placeId)) && !(l.linkMaps && excluded.has(l.linkMaps))).slice(0, limite);
     return send(res, 200, { lugares, parcial });
   }

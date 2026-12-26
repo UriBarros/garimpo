@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { corpo, ErroApi, ok, rota } from "@/lib/api";
+import { corpo, erro, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { lerFrontmatter } from "@/lib/skills";
 
@@ -23,6 +23,6 @@ export const PUT = rota<{ slug: string }>(async (req, _, { slug }) => {
 });
 
 export const DELETE = rota<{ slug: string }>(async (_, __, { slug }) => {
-  await db.skill.delete({ where: { slug } }).catch(() => null);
+  if (!(await db.skill.deleteMany({ where: { slug } })).count) return erro(404, "nao_encontrado", "Skill não encontrada.");
   return ok();
 });

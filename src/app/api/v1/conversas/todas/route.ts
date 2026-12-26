@@ -1,5 +1,7 @@
 import { ok, rota } from "@/lib/api";
+import { APAGADA_AQUI } from "@/lib/contato";
 import { db } from "@/lib/db";
+import { extrasApi } from "@/lib/mensagens-api";
 import { urlMidia } from "@/lib/midia";
 
 export const dynamic = "force-dynamic";
@@ -11,16 +13,16 @@ export const dynamic = "force-dynamic";
 export const GET = rota(async (req) => {
   const id = new URL(req.url).searchParams.get("id");
   if (id) {
-    const c = await db.conversaAvulsa.findUnique({ where: { id }, include: { mensagens: { orderBy: { criadoEm: "asc" }, take: 500 } } });
+    const c = await db.conversaAvulsa.findUnique({ where: { id }, include: { mensagens: { where: { texto: { not: APAGADA_AQUI } }, orderBy: { criadoEm: "asc" }, take: -500 } } });
     if (!c) return ok({ conversa: null });
     return ok({
       conversa: { id: c.id, jid: c.jid, telefone: c.telefone, nome: c.nome },
-      mensagens: c.mensagens.map((m) => ({ id: m.id, deMim: m.deMim, texto: m.texto, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica, em: m.criadoEm })),
+      mensagens: c.mensagens.map((m) => ({ id: m.id, deMim: m.deMim, texto: m.texto, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica, em: m.criadoEm, ...extrasApi(m) })),
     });
   }
   const [avulsas, leads] = await Promise.all([
-    db.conversaAvulsa.findMany({ orderBy: { ultimaEm: "desc" }, take: 200, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 1 } } }),
-    db.evento.findMany({ where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA"] } }, orderBy: { criadoEm: "desc" }, distinct: ["negocioId"], take: 200, include: { negocio: { select: { id: true, nome: true, whatsapp: true, etapa: true } } } }),
+    db.conversaAvulsa.findMany({ orderBy: { ultimaEm: "desc" }, take: 200, include: { mensagens: { where: { texto: { not: APAGADA_AQUI } }, orderBy: { criadoEm: "desc" }, take: 1 } } }),
+    db.evento.findMany({ where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA"] }, texto: { not: APAGADA_AQUI } }, orderBy: { criadoEm: "desc" }, distinct: ["negocioId"], take: 200, include: { negocio: { select: { id: true, nome: true, whatsapp: true, etapa: true } } } }),
   ]);
   return ok({
     conversas: [

@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { useState } from "react";
 
 import { Enviar } from "@/components/cliente";
@@ -8,7 +9,7 @@ import { Enviar } from "@/components/cliente";
 export function CamposPrevia({ modelos }: { modelos: { id: string; nome: string; extras: string[] }[] }) {
   const [id, setId] = useState(modelos[0]?.id ?? "");
   const m = modelos.find((x) => x.id === id);
-  if (!modelos.length) return <p className="text-[14px] text-tinta-3">Nenhum modelo ainda. Importe um em Prévias e modelos.</p>;
+  if (!modelos.length) return <p className="text-[14px] text-tinta-3">{tr("Nenhum modelo ainda. Importe um em Modelos.")}</p>;
   return (
     <div className="flex flex-col gap-3">
       <select name="modeloId" value={id} onChange={(e) => setId(e.target.value)} className="campo">
@@ -27,7 +28,7 @@ export function CamposPrevia({ modelos }: { modelos: { id: string; nome: string;
         </label>
       ))}
       <div>
-        <Enviar className="btn btn-acao btn-sm">Gerar prévia</Enviar>
+        <Enviar className="btn btn-acao btn-sm">{tr("Gerar prévia")}</Enviar>
       </div>
     </div>
   );

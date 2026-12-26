@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import "server-only";
 
 import { existsSync } from "node:fs";
@@ -80,14 +81,14 @@ export async function importarGithub(endereco: string, token?: string): Promise<
   if (token) h.authorization = `Bearer ${token}`;
   const api = `https://api.github.com/repos/${dono}/${repo}`;
   const info = await fetch(api, { headers: h });
-  if (!info.ok) throw new Error(info.status === 404 ? "Repositório não encontrado (se for privado, informe um token)." : `GitHub respondeu ${info.status}.`);
+  if (!info.ok) throw new Error(info.status === 404 ? tr("Repositório não encontrado (se for privado, informe um token).") : tr("GitHub respondeu {0}.", info.status));
   const ramo = ramoUrl || ((await info.json()) as { default_branch: string }).default_branch;
   const arv = await fetch(`${api}/git/trees/${encodeURIComponent(ramo)}?recursive=1`, { headers: h });
-  if (!arv.ok) throw new Error(`Não consegui ler os arquivos (${arv.status}).`);
+  if (!arv.ok) throw new Error(tr("Não consegui ler os arquivos ({0}).", arv.status));
   const arquivos = ((await arv.json()) as { tree: { path: string; type: string; size?: number }[] }).tree.filter((t) => t.type === "blob");
   const prefixo = subpasta ? subpasta.replace(/^\/|\/$/g, "") + "/" : "";
   const skills = arquivos.filter((a) => a.path.startsWith(prefixo) && /(^|\/)SKILL\.md$/.test(a.path)).slice(0, 60);
-  if (!skills.length) throw new Error("Nenhum SKILL.md encontrado nesse repositório.");
+  if (!skills.length) throw new Error(tr("Nenhum SKILL.md encontrado nesse repositório."));
 
   const cru = async (p: string) => {
     const r = await fetch(`https://raw.githubusercontent.com/${dono}/${repo}/${encodeURIComponent(ramo)}/${p.split("/").map(encodeURIComponent).join("/")}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });

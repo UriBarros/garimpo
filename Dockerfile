@@ -20,4 +20,4 @@ ENV NODE_ENV=production
 COPY --from=build /app ./
 EXPOSE 3000
 # Aplica as tabelas (idempotente) e sobe.
-CMD ["sh", "-c", "node scripts/db.mjs && npx next start -p 3000"]
+CMD ["sh", "-c", "node sistema/db.mjs && npx next start -p 3000"]

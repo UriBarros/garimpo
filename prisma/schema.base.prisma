@@ -1,5 +1,5 @@
 // Fonte do banco. NÃO edite prisma/schema.prisma: ele é gerado deste arquivo
-// por scripts/db.mjs, trocando __PROVEDOR__ por "sqlite" ou "postgresql"
+// por sistema/db.mjs, trocando __PROVEDOR__ por "sqlite" ou "postgresql"
 // conforme a DATABASE_URL. Por isso não há enum, Json, lista nem Decimal aqui:
 // tudo precisa funcionar igual nos dois bancos. Dinheiro sempre em centavos (Int).
 
@@ -66,6 +66,10 @@ model Negocio {
   etapaEm            DateTime?
   /// Centavos.
   valorFechado       Int?
+  /// Moeda do valor fechado. Vazio = real (vendas de antes de o Garimpo sair do Brasil).
+  moedaFechada       String?
+  /// País do negócio (ISO, 2 letras). Vazio = o do telefone.
+  pais               String?
   motivoDescarte     String?
   observacoes        String?
   whatsappJid        String?
@@ -73,6 +77,8 @@ model Negocio {
   respostaAutomatica Boolean   @default(false)
   conversaPausada    Boolean   @default(false)
   contatadoEm        DateTime?
+  /// O que você está vendendo para ele (Produto).
+  produtoId          String?
   criadoEm           DateTime  @default(now())
   atualizadoEm       DateTime  @updatedAt
   eventos            Evento[]
@@ -83,6 +89,15 @@ model Negocio {
   @@index([whatsapp])
   @@index([placeId])
   @@index([criadoEm])
+  @@index([whatsappJid])
+  @@index([produtoId])
+}
+
+/// Quem pediu para parar. Fica guardado mesmo depois de apagar o negócio: ninguém chama de novo sem querer.
+model NaoChamar {
+  /// Só dígitos, com país e DDD.
+  numero   String   @id
+  criadoEm DateTime @default(now())
 }
 
 /// Tudo que acontece com um negócio. A conversa é a sequência de
@@ -101,7 +116,7 @@ model Evento {
   porAgente  Boolean  @default(false)
   automatica Boolean  @default(false)
   agenteNome String?
-  /// audio | imagem | video | documento (mensagem com mídia)
+  /// audio | imagem | video | figurinha | documento (mensagem com mídia)
   midia        String?
   /// Arquivo em dados/midia/ (aberto em /api/midia/{arquivo}).
   midiaArquivo String?
@@ -111,6 +126,26 @@ model Evento {
   porIa        Boolean   @default(false)
   /// Tokens gastos pela IA nesta mensagem (entrada + saída).
   tokens       Int?
+  /// Id (no WhatsApp) da mensagem que esta responde, e o texto que aparece na caixinha.
+  citaId       String?
+  citaTexto    String?
+  citaDeMim    Boolean   @default(false)
+  encaminhada  Boolean   @default(false)
+  /// Visualização única: só sabemos que chegou.
+  vistaUnica   Boolean   @default(false)
+  /// Do que saiu: FALHOU | ENVIADA | ENTREGUE | LIDA (null = o provedor não contou)
+  entrega      String?
+  /// Quando a pessoa viu.
+  vistaEm      DateTime?
+  /// JSON { eu, eles } com o emoji de cada lado.
+  reacoes      String?
+  editadaEm    DateTime?
+  apagadaEm    DateTime?
+  /// JSON do que vem além do texto: cobrança, Pix, botões, lista, contato, local, enquete… (Cartao em leitor.ts)
+  cartao       String?
+  /// Marcas suas, só no Garimpo.
+  favorita     Boolean   @default(false)
+  fixada       Boolean   @default(false)
   /// Quando a resposta foi vista no painel (null = nova).
   lidaEm       DateTime?
   criadoEm   DateTime @default(now())
@@ -130,6 +165,8 @@ model Modelo {
   trocas       String   @default("[]")
   /// Valores de exemplo da miniatura: { "nome": "Dra. Helena Vilar", ... }. Vazio = os genéricos.
   exemplo      String   @default("{}")
+  /// Receita do misturador (JSON), quando o modelo foi criado em "Criar modelo".
+  receita      String?
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -146,6 +183,10 @@ model Previa {
   negocio   Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   /// Valores que sobrescrevem os do negócio: { "nome": "...", "slogan": "..." }.
   valores   String   @default("{}")
+  /// Página misturada só para este negócio. Fica guardada: não muda depois que o cliente recebe. Vazio = usa o modelo.
+  html      String?
+  /// Produto mostrado nesta página: preço, foto e texto vêm dele na hora de abrir.
+  produtoId String?
   /// RASCUNHO | ENVIADA | APROVADA | DESCARTADA
   status    String   @default("RASCUNHO")
   visitas   Int      @default(0)
@@ -154,10 +195,12 @@ model Previa {
   expiraEm  DateTime
   /// Endereço da prévia no Cloudflare Pages (quando publicada lá).
   linkPublico String?
+  /// Já esteve no ar lá (continua preenchido depois de sair).
   publicadaEm DateTime?
   eventos   EventoPrevia[]
 
   @@index([negocioId])
+  @@index([modeloId])
 }
 
 /// O que a pessoa fez na prévia: abriu, clicou (com posição para o mapa de calor), rolou, saiu.
@@ -226,6 +269,8 @@ model ChaveApi {
   hash        String    @unique
   ativa       Boolean   @default(true)
   ultimoUsoEm DateTime?
+  /// TUDO | TRABALHO (prospecta, conversa e cobra; não mexe em dinheiro recebido, travas, preços nem conexões)
+  nivel       String    @default("TUDO")
   /// Quantas chamadas à API esta chave fez.
   chamadas    Int       @default(0)
   criadoEm    DateTime  @default(now())
@@ -239,11 +284,12 @@ model Cobranca {
   descricao     String?
   /// Centavos.
   valor         Int
+  moeda         String    @default("BRL")
   email         String?
   nomeCliente   String?
   /// mercadopago | stripe | asaas | pix_manual
   provedor      String
-  /// ABERTA | PENDENTE | PAGA | CANCELADA | EXPIRADA
+  /// ABERTA | PENDENTE | PAGA | CANCELADA | DEVOLVIDA (vencida = expiraEm no passado)
   status        String    @default("ABERTA")
   externoId     String?
   urlPagamento  String?
@@ -251,12 +297,44 @@ model Cobranca {
   negocioId     String?
   negocio       Negocio?  @relation(fields: [negocioId], references: [id], onDelete: SetNull)
   agenteNome    String?
+  produtoId     String?
   criadoEm      DateTime  @default(now())
   pagaEm        DateTime?
+  /// Quando o cliente recebeu. Paga com produto e sem isto = aparece em Hoje para entregar.
+  entregueEm    DateTime?
+  /// O dinheiro voltou para o cliente (estorno ou contestação perdida). Fica em Hoje até você ver.
+  devolvidaEm   DateTime?
+  devolucaoVistaEm DateTime?
+  /// Última vez que perguntamos ao provedor se uma cobrança paga foi devolvida.
+  conferidaEm   DateTime?
   expiraEm      DateTime
 
   @@index([status, criadoEm])
   @@index([externoId])
+  @@index([negocioId])
+  @@index([produtoId])
+}
+
+/// O que o WhatsApp mostra de cada pessoa. Sem arquivo = não tem foto ou esconde.
+model PerfilWhatsapp {
+  jid        String   @id
+  arquivo    String?
+  /// Nome da conta comercial (WhatsApp Business); null = conta comum.
+  comercial  String?
+  /// Conta com o selo de verificada.
+  verificado Boolean  @default(false)
+  /// A frase que a pessoa pôs no perfil.
+  recado     String?
+  em         DateTime @default(now())
+}
+
+/// Como você organiza a lista de conversas. Pelo JID: continua valendo quando a pessoa entra na esteira.
+model MarcaConversa {
+  jid        String    @id
+  fixadaEm   DateTime?
+  arquivada  Boolean   @default(false)
+  naoLida    Boolean   @default(false)
+  bloqueada  Boolean   @default(false)
 }
 
 /// Conversa do WhatsApp com quem não está na esteira (botão "Todas as conversas").
@@ -284,10 +362,165 @@ model MensagemAvulsa {
   midia        String?
   midiaArquivo String?
   transcricao  String?
+  /// Id (no WhatsApp) da mensagem que esta responde, e o texto que aparece na caixinha.
+  citaId       String?
+  citaTexto    String?
+  citaDeMim    Boolean   @default(false)
+  encaminhada  Boolean   @default(false)
+  /// Visualização única: só sabemos que chegou.
+  vistaUnica   Boolean   @default(false)
+  /// Do que saiu: FALHOU | ENVIADA | ENTREGUE | LIDA (null = o provedor não contou)
+  entrega      String?
+  /// Quando a pessoa viu.
+  vistaEm      DateTime?
+  /// JSON { eu, eles } com o emoji de cada lado.
+  reacoes      String?
+  editadaEm    DateTime?
+  apagadaEm    DateTime?
+  /// JSON do que vem além do texto: cobrança, Pix, botões, lista, contato, local, enquete… (Cartao em leitor.ts)
+  cartao       String?
+  /// Marcas suas, só no Garimpo.
+  favorita     Boolean   @default(false)
+  fixada       Boolean   @default(false)
   automatica   Boolean        @default(false)
   criadoEm     DateTime       @default(now())
 
   @@index([conversaId, criadoEm])
+}
+
+/// Ligação que chegou no número. O som fica no celular; aqui fica o registro.
+model Ligacao {
+  id        String    @id
+  /// Como o provedor chama quem ligou (volta no recusar).
+  de        String
+  jid       String
+  telefone  String?
+  nome      String?
+  video     Boolean   @default(false)
+  grupo     Boolean   @default(false)
+  /// TOCANDO | ATENDIDA | RECUSADA | PERDIDA
+  estado    String    @default("TOCANDO")
+  vistaEm   DateTime?
+  em        DateTime  @default(now())
+
+  @@index([jid, em])
+  @@index([telefone])
+  @@index([estado, em])
+}
+
+/// A IA quer encaminhar mensagens e espera o seu ok.
+model PedidoEncaminhar {
+  id        String   @id @default(cuid())
+  /// JSON: ids das mensagens.
+  mensagens String
+  /// JSON: [{ negocioId } | { conversaId }]
+  destinos  String
+  quem      String
+  em        DateTime @default(now())
+}
+
+/// O que está marcado para rodar depois (ex.: a resposta da IA). Fica no banco para sobreviver a reinício.
+model Tarefa {
+  id           String   @id @default(cuid())
+  /// RESPONDER_IA
+  tipo         String
+  negocioId    String
+  /// JSON com o que a tarefa precisa.
+  dados        String   @default("{}")
+  /// PENDENTE | RODANDO | FEITA | FALHOU
+  status       String   @default("PENDENTE")
+  rodarEm      DateTime
+  erro         String?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([status, rodarEm])
+}
+
+/// O que você vende. É o centro do sistema: busca, página, conversa, cobrança e entrega partem daqui.
+model Produto {
+  id           String   @id @default(cuid())
+  nome         String
+  /// produto | digital | servico | sistema | site | marketing | social | outro
+  tipo         String   @default("outro")
+  descricao    String   @default("")
+  publico      String   @default("")
+  /// Centavos. Vazio = combinar.
+  preco        Int?
+  moeda        String   @default("BRL")
+  mensal       Boolean  @default(false)
+  /// Quem compra: um ramo por linha. Vira sugestão no Rastro e no Piloto.
+  ramos        String   @default("")
+  /// Só interessa quem ainda não tem site.
+  semSite      Boolean  @default(false)
+  /// Página ou loja sua, se já existir.
+  link         String?
+  /// data:image/... (reduzida no navegador).
+  foto         String?
+  /// Modelo de página usado para mostrar. Vazio = o padrão do tipo.
+  modeloId     String?
+  /// Só físico. Vazio = não controla.
+  estoque      Int?
+  /// Mensagem que sai sozinha quando o pagamento cai.
+  posVenda     String   @default("")
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+}
+
+/// Um passo do piloto automático com um negócio: 0 é o primeiro contato, 1 a 3 são as retomadas. Cada passo existe uma vez só.
+model PassoPiloto {
+  id           String    @id @default(cuid())
+  negocioId    String
+  passo        Int
+  /// O texto do dono usado neste passo, com as {marcas}: é por ele que se mede o que dá resposta.
+  base         String
+  texto        String
+  /// PRONTO | RASCUNHO | ENVIANDO | ENVIADA | CANCELADA | FALHOU
+  estado       String    @default("PRONTO")
+  motivo       String?
+  rodarEm      DateTime
+  enviadoEm    DateTime?
+  criadoEm     DateTime  @default(now())
+  atualizadoEm DateTime  @updatedAt
+
+  @@unique([negocioId, passo])
+  @@index([estado, rodarEm])
+}
+
+/// O que a IA sabe porque o dono ensinou. Entra em toda resposta aos leads.
+model MemoriaIa {
+  id           String   @id @default(cuid())
+  /// REGRA | FATO | EXEMPLO
+  tipo         String
+  /// Regra e fato: o texto. Exemplo: a resposta que o dono daria.
+  texto        String
+  /// Exemplo: o que o cliente disse.
+  contexto     String?
+  /// ATIVA | PAUSADA | SUGERIDA (veio de uma correção e espera o dono aceitar)
+  estado       String   @default("ATIVA")
+  /// painel | conversa | treino | correcao
+  origem       String   @default("painel")
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([estado, criadoEm])
+}
+
+/// A conversa do dono com a IA dele.
+model MensagemIa {
+  id         String   @id @default(cuid())
+  /// dono | ia
+  papel      String
+  texto      String
+  /// JSON da ação que a IA propôs. Só roda quando o dono confirma.
+  acao       String?
+  /// PENDENTE | RODANDO | FEITA | RECUSADA | FALHOU
+  acaoEstado String?
+  resultado  String?
+  criadoEm   DateTime @default(now())
+
+  @@index([criadoEm])
 }
 
 /// Cada gasto com IA, transcrição e voz (e o que os agentes externos reportam).
@@ -320,11 +553,12 @@ model Gasto {
 }
 
 /// Cada busca feita no Rastro (painel ou API). Nada se perde: é a memória de
-/// Oportunidades. fontes e erros são listas separadas por vírgula / JSON em texto.
+/// quem já foi achado. fontes e erros são listas separadas por vírgula / JSON em texto.
 model Busca {
   id          String        @id @default(cuid())
   termo       String
   cidade      String
+  pais        String        @default("BR")
   /// tipo | nome
   modo        String        @default("tipo")
   /// rastro,google_places,serper,osm (as que responderam)
@@ -351,6 +585,7 @@ model Achado {
   placeId     String?
   nome        String
   cidade      String?
+  pais        String        @default("BR")
   categoria   String?
   endereco    String?
   telefone    String?
@@ -372,6 +607,7 @@ model Achado {
   @@index([placeId])
   @@index([telefone])
   @@index([cidade])
+  @@index([pais])
   @@index([negocioId])
   @@index([ultimaVez])
 }

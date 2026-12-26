@@ -1,13 +1,20 @@
+import { ehPais, paisAtual, regiao, tr } from "@/lib/i18n";
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
-import { normalizarNumero, variantes } from "@/lib/telefone";
+import { pediuParaParar, podeChamar } from "@/lib/nao-chamar";
+import { normalizarNumero, paisDoNumero, variantes } from "@/lib/telefone";
+import { MAX_TEXTO } from "@/lib/whatsapp/contrato";
 
 type Cliente = Prisma.TransactionClient | typeof db;
 
 export type Autor = { agente: string; agenteNome?: string | null };
+
+/** O que uma mensagem do WhatsApp pode carregar além do texto. */
+export type ExtrasMensagem = { citaId?: string | null; citaTexto?: string | null; citaDeMim?: boolean; encaminhada?: boolean; vistaUnica?: boolean; entrega?: string | null; vistaEm?: Date | null; reacoes?: string | null; editadaEm?: Date | null; apagadaEm?: Date | null; cartao?: string | null; favorita?: boolean; fixada?: boolean };
+export const extrasDe = (m: ExtrasMensagem) => ({ citaId: m.citaId ?? null, citaTexto: m.citaTexto?.slice(0, 300) ?? null, citaDeMim: m.citaDeMim ?? false, encaminhada: m.encaminhada ?? false, vistaUnica: m.vistaUnica ?? false, entrega: m.entrega ?? null, vistaEm: m.vistaEm ?? null, reacoes: m.reacoes ?? null, editadaEm: m.editadaEm ?? null, apagadaEm: m.apagadaEm ?? null, cartao: m.cartao ?? null, favorita: m.favorita ?? false, fixada: m.fixada ?? false });
 
 export async function registrarEvento(
   e: {
@@ -24,7 +31,7 @@ export async function registrarEvento(
     porIa?: boolean;
     tokens?: number | null;
     lidaEm?: Date | null;
-  } & Autor,
+  } & ExtrasMensagem & Autor,
   c: Cliente = db,
 ) {
   return c.evento.create({
@@ -33,7 +40,7 @@ export async function registrarEvento(
       agente: e.agente,
       agenteNome: e.agenteNome ?? null,
       tipo: e.tipo,
-      texto: e.texto.slice(0, 4000),
+      texto: e.texto.slice(0, MAX_TEXTO),
       externoId: e.externoId ?? null,
       porAgente: e.porAgente ?? false,
       automatica: e.automatica ?? false,
@@ -43,6 +50,7 @@ export async function registrarEvento(
       porIa: e.porIa ?? false,
       tokens: e.tokens ?? null,
       lidaEm: e.lidaEm ?? null,
+      ...extrasDe(e),
       ...(e.criadoEm ? { criadoEm: e.criadoEm } : {}),
     },
   });
@@ -68,15 +76,22 @@ export async function avancarEtapa(id: string, para: Etapa, autor: Autor, c: Cli
 }
 
 /** Mover à mão (arrastar na esteira, API): vai para qualquer etapa. */
-export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: { valorFechado?: number | null; motivo?: Motivo | null } = {}, c: Cliente = db) {
+export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: { valorFechado?: number | null; moeda?: string; motivo?: Motivo | null } = {}, c: Cliente = db) {
   const n = await c.negocio.findUnique({ where: { id }, select: { etapa: true, contatadoEm: true } });
   if (!n) return false;
   if (n.etapa === para && para !== "FECHADO") return false;
   const extra: Prisma.NegocioUpdateInput = {};
-  if (para === "FECHADO" && opcoes.valorFechado !== undefined) extra.valorFechado = opcoes.valorFechado;
+  if (para === "FECHADO" && opcoes.valorFechado !== undefined) Object.assign(extra, { valorFechado: opcoes.valorFechado, moedaFechada: opcoes.valorFechado === null ? null : (opcoes.moeda ?? regiao().moeda) });
   if (para !== "DESCARTADO" && ordemEtapa(para) >= ordemEtapa("CONTATADO") && !n.contatadoEm) extra.contatadoEm = new Date();
   await aplicar(c, id, n.etapa, para, autor, extra, opcoes.motivo);
   return true;
+}
+
+/** Parar ou liberar à mão. Liberar também tira o número da lista de quem pediu para parar: é a sua decisão. */
+export async function pararConversa(id: string, parar: boolean, autor: Autor) {
+  const n = await db.negocio.update({ where: { id }, data: { conversaPausada: parar }, select: { whatsapp: true } });
+  if (!parar) await podeChamar(n.whatsapp);
+  await registrarEvento({ negocioId: id, ...autor, tipo: "NOTA", texto: parar ? tr("Conversa parada à mão.") : tr("Conversa liberada.") });
 }
 
 export type NovoNegocio = {
@@ -84,6 +99,8 @@ export type NovoNegocio = {
   whatsapp?: string | null;
   telefone?: string | null;
   cidade?: string | null;
+  /** Sem isso, é o país do telefone; sem telefone, onde você está procurando. */
+  pais?: string | null;
   categoria?: string | null;
   endereco?: string | null;
   site?: string | null;
@@ -95,6 +112,8 @@ export type NovoNegocio = {
   foto?: string | null;
   observacoes?: string | null;
   origem?: string;
+  /** O que vender para ele. Sem isso, entra com o produto em foco. */
+  produtoId?: string | null;
 };
 
 /**
@@ -102,7 +121,9 @@ export type NovoNegocio = {
  * (nunca prospecta o mesmo duas vezes).
  */
 export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ negocio: { id: string; nome: string }; novo: boolean }> {
-  const whatsapp = normalizarNumero(dados.whatsapp ?? null) ?? (dados.whatsapp ? null : normalizarNumero(dados.telefone ?? null));
+  const daqui = ehPais(dados.pais) ? dados.pais : paisAtual();
+  const whatsapp = normalizarNumero(dados.whatsapp ?? null, daqui) ?? (dados.whatsapp ? null : normalizarNumero(dados.telefone ?? null, daqui));
+  const pais = ehPais(dados.pais) ? dados.pais : (paisDoNumero(whatsapp) ?? daqui);
   const ou: Prisma.NegocioWhereInput[] = [];
   if (dados.placeId) ou.push({ placeId: dados.placeId });
   const vs = variantes(whatsapp);
@@ -111,8 +132,14 @@ export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ 
     const existe = await db.negocio.findFirst({ where: { OR: ou }, select: { id: true, nome: true } });
     if (existe) return { negocio: existe, novo: false };
   }
+  const { produtoEmFoco } = await import("@/lib/produtos");
+  const produtoId = dados.produtoId ?? (await produtoEmFoco())?.id ?? null;
+  const parou = await pediuParaParar(whatsapp);
   const n = await db.negocio.create({
     data: {
+      produtoId,
+      pais,
+      conversaPausada: parou,
       nome: dados.nome.trim().slice(0, 200),
       whatsapp,
       telefone: dados.telefone ?? null,
@@ -132,7 +159,8 @@ export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ 
     },
     select: { id: true, nome: true },
   });
-  await registrarEvento({ negocioId: n.id, ...autor, tipo: "NEGOCIO_CRIADO", texto: `Entrou na esteira${dados.cidade ? ` (${dados.cidade})` : ""}` });
+  await registrarEvento({ negocioId: n.id, ...autor, tipo: "NEGOCIO_CRIADO", texto: tr("Entrou na esteira{0}", dados.cidade ? ` (${dados.cidade})` : "") });
+  if (parou) await registrarEvento({ negocioId: n.id, agente: "CONVERSA", tipo: "NOTA", texto: tr("Pediu para não receber mais mensagens antes de sair da esteira. Conversa parada.") });
   return { negocio: n, novo: true };
 }
 
@@ -144,14 +172,19 @@ export async function numerosDaSemana(agora = new Date()) {
     const periodo = { gte: desde, lt: ate };
     const distintos = async (where: Prisma.EventoWhereInput) =>
       (await db.evento.findMany({ where: { ...where, criadoEm: periodo }, distinct: ["negocioId"], select: { negocioId: true } })).length;
-    const [encontrados, previas, contatados, responderam, fechados] = await Promise.all([
+    const [encontrados, previas, contatados, responderam, fechados, pagas, aMao] = await Promise.all([
       db.negocio.count({ where: { criadoEm: periodo } }),
       distintos({ tipo: "PREVIA_GERADA" }),
       distintos({ tipo: "MENSAGEM_ENVIADA" }),
       distintos({ tipo: "RESPOSTA_RECEBIDA", automatica: false }),
-      db.negocio.aggregate({ where: { etapa: "FECHADO", etapaEm: periodo }, _sum: { valorFechado: true }, _count: { _all: true } }),
+      db.negocio.count({ where: { etapa: "FECHADO", etapaEm: periodo } }),
+      // Receita: o que caiu no período, mais o que você fechou à mão sem link de pagamento.
+      db.cobranca.groupBy({ by: ["moeda"], where: { status: "PAGA", pagaEm: periodo }, _sum: { valor: true } }),
+      db.negocio.groupBy({ by: ["moedaFechada"], where: { etapa: "FECHADO", etapaEm: periodo, cobrancas: { none: { status: "PAGA" } } }, _sum: { valorFechado: true } }),
     ]);
-    return { encontrados, previas, contatados, responderam, receita: fechados._sum.valorFechado ?? 0, fechados: fechados._count._all };
+    const receitas = [...pagas.map((p) => ({ moeda: p.moeda, valor: p._sum.valor ?? 0 })), ...aMao.map((n) => ({ moeda: n.moedaFechada ?? "BRL", valor: n._sum.valorFechado ?? 0 }))];
+    // `receita` é só a da sua moeda: moedas diferentes não se somam.
+    return { encontrados, previas, contatados, responderam, receitas, receita: receitas.filter((r) => r.moeda === regiao().moeda).reduce((s, r) => s + r.valor, 0), fechados };
   };
   const [a, b] = await Promise.all([janela(new Date(agora.getTime() - 7 * DIA), agora), janela(new Date(agora.getTime() - 14 * DIA), new Date(agora.getTime() - 7 * DIA))]);
   return { atual: a, anterior: b };

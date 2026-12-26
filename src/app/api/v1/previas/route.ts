@@ -15,9 +15,9 @@ export const GET = rota(async (req) => {
 });
 
 export const POST = rota(async (req, quem) => {
-  const d = await corpo(req, z.object({ negocioId: z.string().min(1), modeloId: z.string().min(1), valores: z.record(z.string(), z.string().max(2000)).default({}) }));
+  const d = await corpo(req, z.object({ negocioId: z.string().min(1), modeloId: z.string().min(1).nullish(), valores: z.record(z.string(), z.string().max(2000)).default({}) }));
   try {
-    const p = await gerarPrevia(d.negocioId, d.modeloId, d.valores, autorDe(quem));
+    const p = await gerarPrevia(d.negocioId, d.modeloId ?? null, d.valores, autorDe(quem));
     const linkPublico = "linkPublico" in p ? p.linkPublico : null;
     return ok({ previa: { id: p.id, slug: p.slug, expiraEm: p.expiraEm }, link: linkPublico || `${await enderecoPublico(req)}/p/${p.slug}` }, 201);
   } catch (e) {

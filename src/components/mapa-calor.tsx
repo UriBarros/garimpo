@@ -1,13 +1,14 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { Monitor, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export type Clique = { x: number; y: number; largura: number | null };
 
 const VISTAS = {
-  computador: { nome: "Computador", largura: 1280, icone: Monitor, cabe: (l: number | null) => (l ?? 1280) >= 640 },
-  celular: { nome: "Celular", largura: 390, icone: Smartphone, cabe: (l: number | null) => (l ?? 1280) < 640 },
+  computador: { get nome() { return tr("Computador"); }, largura: 1280, icone: Monitor, cabe: (l: number | null) => (l ?? 1280) >= 640 },
+  celular: { get nome() { return tr("Celular"); }, largura: 390, icone: Smartphone, cabe: (l: number | null) => (l ?? 1280) < 640 },
 } as const;
 type Vista = keyof typeof VISTAS;
 
@@ -109,7 +110,7 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Tamanho da tela" className="inline-flex rounded-full border border-linha bg-rebaixo/60 p-1">
+        <div role="tablist" aria-label={tr("Tamanho da tela")} className="inline-flex rounded-full border border-linha bg-rebaixo/60 p-1">
           {(Object.keys(VISTAS) as Vista[]).map((k) => {
             const I = VISTAS[k].icone;
             return (
@@ -126,16 +127,16 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
             );
           })}
         </div>
-        <span className="flex items-center gap-2 text-[12px] text-tinta-3">
-          pouco
+        <span className="flex items-center gap-2 text-[13px] text-tinta-3">
+          {tr("pouco")}
           <span className="h-2 w-24 rounded-full" style={{ background: "linear-gradient(90deg,#3b82f6,#22d3ee,#a3e635,#facc15,#ef4444)" }} />
-          muito
+          {tr("muito")}
         </span>
       </div>
       <div ref={caixa} className="relative max-h-[760px] overflow-y-auto overflow-x-hidden rounded-[14px] border border-linha bg-rebaixo/40">
         <div className="relative mx-auto" style={{ width: v.largura * escala, height: altura * escala }}>
           <div className="absolute left-0 top-0 origin-top-left" style={{ width: v.largura, height: altura, transform: `scale(${escala})` }}>
-            <iframe ref={quadro} title="Prévia" srcDoc={doc} sandbox="allow-scripts" className="pointer-events-none block border-0 bg-white" style={{ width: v.largura, height: altura }} />
+            <iframe ref={quadro} title={tr("Prévia")} srcDoc={doc} sandbox="allow-scripts" className="pointer-events-none block border-0 bg-white" style={{ width: v.largura, height: altura }} />
             <canvas ref={tela} className="pointer-events-none absolute inset-0" style={{ width: v.largura, height: altura }} aria-hidden />
           </div>
         </div>

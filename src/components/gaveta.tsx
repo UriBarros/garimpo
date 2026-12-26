@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { ChevronDown, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -15,20 +16,20 @@ export function Gaveta({
   rotulo,
   icone = "mais",
   titulo,
-  descricao,
   children,
   botao = "btn btn-acao",
   largura = 480,
+  iniciaAberta = false,
 }: {
   rotulo: ReactNode;
   icone?: NomeIcone | null;
   titulo: string;
-  descricao?: ReactNode;
   children: ReactNode;
   botao?: string;
   largura?: number;
+  iniciaAberta?: boolean;
 }) {
-  const [aberta, setAberta] = useState(false);
+  const [aberta, setAberta] = useState(iniciaAberta);
   const [saindo, setSaindo] = useState(false);
   const [montado, setMontado] = useState(false);
   const id = useId();
@@ -65,7 +66,7 @@ export function Gaveta({
         aberta &&
         createPortal(
           <div className="fixed inset-0 z-50">
-            <button className={`${saindo ? "fundo-sai" : "fundo-entra"} absolute inset-0 bg-[#0b0e0c]/35 backdrop-blur-[2px]`} aria-label="Fechar" onClick={fechar} tabIndex={-1} />
+            <button className={`${saindo ? "fundo-sai" : "fundo-entra"} absolute inset-0 bg-[#0b0e0c]/45`} aria-label={tr("Fechar")} onClick={fechar} tabIndex={-1} />
             <div
               ref={painel}
               id={id}
@@ -75,12 +76,11 @@ export function Gaveta({
               style={{ ["--largura" as string]: `${largura}px` }}
               className={`${saindo ? "gaveta-sai" : "gaveta-entra"} absolute inset-x-0 bottom-0 flex max-h-[92svh] flex-col rounded-t-[20px] bg-superficie shadow-[var(--sombra-gaveta)] sm:inset-y-3 sm:left-auto sm:right-3 sm:max-h-none sm:w-[min(var(--largura),calc(100vw-24px))] sm:rounded-[20px]`}
             >
-              <header className="flex items-start justify-between gap-4 border-b border-linha px-6 pb-4 pt-5">
+              <header className="flex items-center justify-between gap-4 border-b border-linha px-6 py-4">
                 <div className="min-w-0">
                   <h2 className="text-[20px] leading-tight">{titulo}</h2>
-                  {descricao && <p className="mt-1 text-[14px] text-tinta-3">{descricao}</p>}
                 </div>
-                <button onClick={fechar} className="btn btn-fantasma btn-sm -mr-2 h-9 w-9 p-0" aria-label="Fechar">
+                <button onClick={fechar} className="btn btn-fantasma btn-sm -mr-2 h-9 w-9 p-0" aria-label={tr("Fechar")}>
                   <X className="h-[18px] w-[18px]" />
                 </button>
               </header>
@@ -95,18 +95,16 @@ export function Gaveta({
   );
 }
 
-/** Card fechado: mostra o resumo; clicou, abre o formulário no lugar. */
+/** Card fechado: clicou, abre o formulário no lugar. */
 export function Expansivel({
   icone,
   titulo,
-  resumo,
   children,
   aberto: abertoInicial = false,
-  acao = "Editar",
+  acao = tr("Editar"),
 }: {
   icone?: NomeIcone;
   titulo: ReactNode;
-  resumo?: ReactNode;
   children: ReactNode;
   aberto?: boolean;
   acao?: string;
@@ -123,10 +121,9 @@ export function Expansivel({
         )}
         <span className="min-w-0 flex-1">
           <span className="display block text-[16px]">{titulo}</span>
-          {resumo && <span className="mt-0.5 block truncate text-[13px] text-tinta-3">{resumo}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-tinta-2">
-          <span className="hidden sm:inline">{aberto ? "Fechar" : acao}</span>
+          <span className="hidden sm:inline">{aberto ? tr("Fechar") : acao}</span>
           <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} />
         </span>
       </button>

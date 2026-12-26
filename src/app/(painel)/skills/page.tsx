@@ -64,11 +64,11 @@ export default async function Skills() {
       />
 
       {skills.length ? (
-        <ul className="escalonado grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="escalonado grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {skills.map((s) => {
             const nome = tr(legivel(s.slug));
             return (
-              <li key={s.id} className={`caixa caixa-viva hachura group relative flex flex-col p-5 ${s.ativa ? "" : "bg-[var(--vidro-2)]"}`}>
+              <li key={s.id} className={`caixa caixa-viva hachura group relative flex flex-col folga-p ${s.ativa ? "" : "bg-[var(--vidro-2)]"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="icone-chip h-11 w-11 rounded-[14px]">
                     <Icone nome={iconeDaSkill(s.slug, s.descricao)} className="h-5 w-5" />

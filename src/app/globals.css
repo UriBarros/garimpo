@@ -25,6 +25,12 @@
 :root {
   color-scheme: light dark;
   --menu: 276px;
+  /* A régua: toda tela usa estas medidas. */
+  --canto: 28px;
+  --canto-2: 16px;
+  --folga: 24px;
+  --vao: 20px;
+  --bloco: 32px;
   --fundo: light-dark(#f5f6f8, #0d0f22);
   --superficie: light-dark(#ffffff, #1d2145);
   --rebaixo: light-dark(#eef0f3, #2a2f58);
@@ -49,6 +55,13 @@
   --sombra: 0 1px 1px light-dark(rgba(18, 21, 19, 0.03), transparent), 0 2px 6px -2px light-dark(rgba(18, 21, 19, 0.05), rgba(0, 0, 0, 0.3));
   --sombra-alta: 0 1px 2px light-dark(rgba(18, 21, 19, 0.04), transparent), 0 12px 32px -12px light-dark(rgba(18, 21, 19, 0.16), rgba(0, 0, 0, 0.6));
   --sombra-gaveta: -24px 0 64px -24px light-dark(rgba(18, 21, 19, 0.28), rgba(0, 0, 0, 0.7));
+}
+@media (max-width: 860px) {
+  :root {
+    --folga: 18px;
+    --vao: 16px;
+    --bloco: 28px;
+  }
 }
 :root[data-tema="claro"] {
   color-scheme: light;
@@ -139,8 +152,18 @@ p {
     min-width: 0;
     background: var(--caixa, var(--superficie));
     border: 1px solid var(--caixa-linha, var(--linha));
-    border-radius: 24px;
+    border-radius: var(--canto);
     box-shadow: var(--sombra);
+  }
+  /* 1px a menos: a caixa tem borda, a faixa não. Assim o texto das duas cai na mesma linha. */
+  .folga {
+    padding: calc(var(--folga) - 1px);
+  }
+  .folga-x {
+    padding-inline: calc(var(--folga) - 1px);
+  }
+  .folga-p {
+    padding: calc(var(--vao) - 1px);
   }
   .caixa-viva {
     transition:

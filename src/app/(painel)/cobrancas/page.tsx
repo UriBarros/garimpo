@@ -86,7 +86,7 @@ export default async function Cobrancas() {
             const st = STATUS[vencida ? "EXPIRADA" : c.status] ?? { nome: c.status, cor: "" };
             const aberta = c.status === "ABERTA" || c.status === "PENDENTE";
             return (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 folga-x py-4">
                 <Avatar nome={c.nomeCliente ?? c.negocio?.nome ?? c.titulo} tamanho={40} />
                 <div className="min-w-0 flex-1 basis-[calc(100%-60px)] sm:basis-0">
                   <p className="truncate text-[15px] font-semibold">{c.negocio ? <Link href={`/negocios/${c.negocio.id}`} className="hover:underline">{c.titulo}</Link> : c.titulo}</p>

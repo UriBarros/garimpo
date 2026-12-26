@@ -59,7 +59,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
       />
 
       {/* por dia */}
-      <section className="caixa mb-8 p-5">
+      <section className="caixa mb-5 folga">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[20px]">{tr("Por dia")}</h2>
           <p className="flex flex-wrap gap-4 text-[14px] text-tinta-2">
@@ -86,9 +86,9 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
         </p>
       </section>
 
-      <div className="mb-8 grid gap-6 lg:grid-cols-2">
+      <div className="mb-5 grid gap-5 lg:grid-cols-2">
         {/* por função */}
-        <section className="caixa p-5">
+        <section className="caixa folga">
           <h2 className="mb-4 text-[20px]">{tr("Por função")}</h2>
           {r.porTipo.length === 0 ? (
             <p className="text-[14px] text-tinta-2">{tr("Nenhum gasto no período.")}</p>
@@ -114,7 +114,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
         </section>
 
         {/* por conversa */}
-        <section className="caixa p-5">
+        <section className="caixa folga">
           <h2 className="mb-4 text-[20px]">{tr("Conversas que mais gastaram")}</h2>
           {r.porNegocio.length === 0 ? (
             <p className="text-[14px] text-tinta-2">{tr("Nenhuma conversa com gasto no período.")}</p>
@@ -136,28 +136,28 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
       </div>
 
       {/* por modelo */}
-      <section className="caixa mb-8 overflow-hidden">
-        <h2 className="border-b border-linha px-5 py-4 text-[20px]">{tr("Por IA e modelo")}</h2>
+      <section className="caixa mb-5 overflow-hidden">
+        <h2 className="border-b border-linha folga-x py-4 text-[20px]">{tr("Por IA e modelo")}</h2>
         {r.porModelo.length === 0 ? (
-          <p className="px-5 py-6 text-[14px] text-tinta-2">{tr("Nenhuma chamada no período.")}</p>
+          <p className="folga-x py-6 text-[14px] text-tinta-2">{tr("Nenhuma chamada no período.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-[14px]">
               <thead className="bg-rebaixo/60 text-left text-[14px] text-tinta-2">
                 <tr>
-                  <th className="px-5 py-2.5 font-semibold">{tr("Provedor")}</th>
+                  <th className="folga-x py-2.5 font-semibold">{tr("Provedor")}</th>
                   <th className="px-3 py-2.5 font-semibold">{tr("Modelo")}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{tr("Chamadas")}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{tr("Entrada")}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{tr("Saída")}</th>
                   <th className="px-3 py-2.5 text-right font-semibold">{tr("Áudio / voz")}</th>
-                  <th className="px-5 py-2.5 text-right font-semibold">{tr("Custo")}</th>
+                  <th className="folga-x py-2.5 text-right font-semibold">{tr("Custo")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-linha">
                 {r.porModelo.map((x) => (
                   <tr key={`${x.grupo}-${x.provedor}-${x.modelo}`}>
-                    <td className="px-5 py-3">
+                    <td className="folga-x py-3">
                       <span className="flex items-center gap-2.5">
                         <LogoMarca id={x.provedor} tamanho={26} />
                         <span>
@@ -171,7 +171,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
                     <td className="num px-3 py-3 text-right">{x.tokensEntrada ? compacto(x.tokensEntrada) : "—"}</td>
                     <td className="num px-3 py-3 text-right">{x.tokensSaida ? compacto(x.tokensSaida) : "—"}</td>
                     <td className="num px-3 py-3 text-right">{x.segundos ? `${(x.segundos / 60).toLocaleString(local(), { maximumFractionDigits: 1 })} min` : x.caracteres ? `${compacto(x.caracteres)} car.` : "—"}</td>
-                    <td className="num px-5 py-3 text-right font-semibold">{x.usd === 0 && x.provedor === "local" ? tr("grátis") : brl(reais(x.usd))}</td>
+                    <td className="num folga-x py-3 text-right font-semibold">{x.usd === 0 && x.provedor === "local" ? tr("grátis") : brl(reais(x.usd))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -181,7 +181,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
       </section>
 
       {/* agentes externos */}
-      <section className="caixa mb-8 p-5">
+      <section className="caixa mb-5 folga">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <h2 className="text-[20px]">{tr("Agentes externos")}</h2>
           <Link href="/chaves" className="btn btn-linha btn-sm">
@@ -232,7 +232,7 @@ Authorization: Bearer <${tr("SUA CHAVE")} gar_>
       {/* preços */}
       <section id="precos" className="scroll-mt-6">
         <Expansivel icone="dinheiro" titulo={tr("Preços")} acao={tr("Editar")}>
-          <Form acao={salvarPrecosAcao} className="flex flex-col gap-6">
+          <Form acao={salvarPrecosAcao} className="flex flex-col gap-5">
             <p className="text-[14px] text-tinta-2">{tr("Em US$, com a referência de 30/11/2026. Confira no site de cada provedor.")}</p>
             {/* O custo só vira real para quem cobra em real; nas outras moedas ele fica em dólar. */}
             {moedaDoCusto() === "BRL" ? (
@@ -260,7 +260,7 @@ Authorization: Bearer <${tr("SUA CHAVE")} gar_>
                 ))}
               </div>
             </div>
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <p className="mb-2 text-[14px] font-semibold text-tinta-2">{tr("Transcrição · US$ por hora de áudio")}</p>
                 <div className="grid gap-2">

@@ -47,7 +47,7 @@ export default async function Conta() {
         </Expansivel>
       </div>
 
-      <h2 className="mb-3 mt-10 text-[22px] font-medium">{tr("Sistema")}</h2>
+      <h2 className="mb-3 mt-8 text-[22px] font-medium">{tr("Sistema")}</h2>
       <div className="flex flex-col gap-3">
         <Expansivel icone="bussola" titulo={tr("Idioma, país e moeda")}>
           <FormRegiao />
@@ -68,7 +68,7 @@ export default async function Conta() {
             </div>
           </Form>
         </Expansivel>
-        <div className="caixa flex items-center gap-3.5 px-5 py-4">
+        <div className="caixa flex items-center gap-3.5 folga-x py-4">
           <span className="icone-chip icone-chip-sm">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
               <ellipse cx="12" cy="5" rx="8" ry="3" />
@@ -80,7 +80,7 @@ export default async function Conta() {
         </div>
       </div>
 
-      <div className="mb-3 mt-10 flex items-center justify-between">
+      <div className="mb-3 mt-8 flex items-center justify-between">
         <h2 className="text-[22px] font-medium">{tr("Quem entra no painel")}</h2>
         <Gaveta rotulo={tr("Adicionar pessoa")} botao="btn btn-linha btn-sm" icone="mais" titulo={tr("Adicionar pessoa")}>
           <Form acao={novoUsuario} fecharAoSalvar className="flex flex-col gap-4">
@@ -99,7 +99,7 @@ export default async function Conta() {
       </div>
       <ul className="caixa divide-y divide-linha">
         {usuarios.map((u) => (
-          <li key={u.id} className="flex items-center gap-3.5 px-5 py-3.5">
+          <li key={u.id} className="flex items-center gap-3.5 folga-x py-3.5">
             <Avatar nome={u.nome} tamanho={36} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{u.nome}</span>

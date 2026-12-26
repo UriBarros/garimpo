@@ -401,7 +401,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
           )}
           <ul className="min-h-0 flex-1 overflow-y-auto rolagem-wa">
             {lista.length === 0 && (
-              <li className="px-5 py-10 text-center text-[14px] text-tinta-2">
+              <li className="folga-x py-10 text-center text-[14px] text-tinta-2">
                 {procura ? tr("Nada com “{0}”.", procura) : tr("Nenhuma conversa aqui.")}
               </li>
             )}

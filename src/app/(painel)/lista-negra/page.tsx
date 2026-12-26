@@ -57,7 +57,7 @@ export default async function ListaNegra() {
 
       <Testador itens={itens.filter((i) => i.ativo).map((i) => ({ id: i.id, termo: i.termo, tipo: i.tipo, substituicao: i.substituicao }))} />
 
-      <div className="escalonado mt-10 grid gap-8 lg:grid-cols-2">
+      <div className="escalonado mt-8 grid gap-8 lg:grid-cols-2">
         {GRUPOS.map((g) => {
           const daqui = itens.filter((i) => i.tipo === g.id);
           return (

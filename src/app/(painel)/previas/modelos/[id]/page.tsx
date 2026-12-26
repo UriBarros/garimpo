@@ -41,14 +41,14 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
           <Caixa titulo={tr("O que vira variável")} corpo="">
             {lista.length ? (
               <Form acao={salvarTrocas.bind(null, m.id)}>
                 <ul className="divide-y divide-linha">
                   {lista.map((c, i) => (
-                    <li key={c.texto} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_200px] sm:items-center sm:px-5">
+                    <li key={c.texto} className="grid gap-2 folga-x py-3 sm:grid-cols-[minmax(0,1fr)_200px] sm:items-center">
                       <input type="hidden" name={`de_${i}`} value={c.texto} />
                       <div className="min-w-0">
                         <p className="truncate text-[14px]" title={c.texto}>
@@ -75,16 +75,16 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
                     </li>
                   ))}
                 </ul>
-                <div className="flex flex-wrap items-center gap-3 border-t border-linha px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center gap-3 border-t border-linha folga-x py-3">
                   <Enviar className="btn btn-acao btn-sm">{tr("Salvar trocas")}</Enviar>
                 </div>
               </Form>
             ) : (
-              <p className="px-4 py-5 text-[14px] text-tinta-2 sm:px-5">{tr("Nenhum texto óbvio encontrado. Escreva as marcações direto no HTML abaixo, como {0}.", "{{nome}}")}</p>
+              <p className="folga-x py-5 text-[14px] text-tinta-2">{tr("Nenhum texto óbvio encontrado. Escreva as marcações direto no HTML abaixo, como {0}.", "{{nome}}")}</p>
             )}
           </Caixa>
 
-          <Caixa titulo={tr("Variáveis disponíveis")} corpo="px-4 py-4 sm:px-5">
+          <Caixa titulo={tr("Variáveis disponíveis")} corpo="folga-x py-4">
             <ul className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-2">
               {VARIAVEIS.map((v) => (
                 <li key={v.id} className="flex items-baseline justify-between gap-2">

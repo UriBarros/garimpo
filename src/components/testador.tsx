@@ -44,12 +44,12 @@ export function Testador({ itens }: { itens: Item[] }) {
   pedacos.push(texto.slice(cursor));
 
   return (
-    <div className="grid gap-0 overflow-hidden rounded-[16px] border border-linha bg-superficie shadow-[var(--sombra)] lg:grid-cols-2">
-      <label className="flex flex-col border-b border-linha p-5 lg:border-b-0 lg:border-r">
+    <div className="grid gap-0 overflow-hidden rounded-[var(--canto)] border border-linha bg-superficie shadow-[var(--sombra)] lg:grid-cols-2">
+      <label className="flex flex-col border-b border-linha folga lg:border-b-0 lg:border-r">
         <span className="mb-2 text-[13px] font-semibold text-tinta-2">{tr("Cole a mensagem que um agente escreveu")}</span>
         <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} className="flex-1 resize-none bg-transparent text-[16px] leading-relaxed outline-none" spellCheck={false} />
       </label>
-      <div className="flex flex-col bg-rebaixo/40 p-5">
+      <div className="flex flex-col bg-rebaixo/40 folga">
         <span className="mb-2 flex items-center justify-between text-[13px] font-semibold text-tinta-2">
           {tr("Como o sistema enxerga")}
           <span className={`selo ${achados.length ? "selo-erro" : "selo-ok"}`}>{achados.length ? `${achados.length} ${achados.length === 1 ? "bloqueio" : "bloqueios"}` : tr("pode enviar")}</span>

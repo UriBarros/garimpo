@@ -135,7 +135,7 @@ export function MiraGarimpo({
 
   return (
     <section aria-label={tr("Garimpar ao redor")} className="caixa entra overflow-hidden">
-      <header className="flex items-center justify-between gap-3 border-b border-linha px-4 py-3 sm:px-5">
+      <header className="flex items-center justify-between gap-3 border-b border-linha folga-x py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white" style={{ background: "#f97316" }}>
             <Crosshair className="h-4 w-4" />
@@ -156,7 +156,7 @@ export function MiraGarimpo({
         </button>
       </header>
 
-      <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 folga lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           <fieldset disabled={rodando} className="min-w-0">
             <p className="mb-2.5 text-[13px] font-semibold text-tinta-2">{tr("Raio em volta do alvo")}</p>

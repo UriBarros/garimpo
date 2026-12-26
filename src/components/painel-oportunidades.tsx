@@ -431,7 +431,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
       )}
 
       {/* Abas, busca e filtros: uma caixa só, em duas linhas organizadas */}
-      <div ref={listaRef} className="caixa scroll-mt-4 space-y-3 p-3 sm:p-3.5">
+      <div ref={listaRef} className="caixa scroll-mt-4 space-y-3 folga">
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="tablist" className="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-linha bg-rebaixo p-0.5 text-[13px] font-medium">
             {(
@@ -519,8 +519,8 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
 
       {aba === "lugares" ? (
         <>
-          {filtrados.length === 0 && <p className="caixa p-5 text-[14px] text-tinta-3">{tr("Nenhum lugar com esses filtros.")}</p>}
-          <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {filtrados.length === 0 && <p className="caixa folga text-[14px] text-tinta-3">{tr("Nenhum lugar com esses filtros.")}</p>}
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {daPagina.map((l) => {
               const id = idLugar(l);
               return (
@@ -546,7 +546,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
           {totalPaginas > 1 && <Paginacao pagina={pagina} total={totalPaginas} itens={filtrados.length} porPagina={POR_PAGINA} aoIr={irPara} />}
         </>
       ) : (
-        <ol className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {buscas.map((b) => (
             <LinhaBusca key={b.id} busca={b} ativa={b.id === buscaId} aoVer={() => { verBusca(b.id); mapaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aoApagar={() => aoApagarBusca(b.id)} />
           ))}
@@ -638,7 +638,7 @@ function LinhaBusca({ busca: b, ativa, aoVer, aoApagar }: { busca: BuscaResumo; 
   const [armado, setArmado] = useState(false);
   const falhas = Object.keys(b.erros);
   return (
-    <li className={`caixa p-3.5 ${ativa ? "border-acao/50" : ""}`}>
+    <li className={`caixa folga-p ${ativa ? "border-acao/50" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <button type="button" onClick={aoVer} className="min-w-0 text-left">
           <p className="display truncate text-[15px] leading-snug">
@@ -720,7 +720,7 @@ function CartaoPista({
       onMouseEnter={() => aoDestacar(true)}
       onMouseLeave={() => aoDestacar(false)}
       onClick={() => temPin && aoFocar()}
-      className={`caixa flex flex-col p-3.5 ${temPin ? "cursor-pointer" : ""} ${selecionado ? "border-acao ring-2 ring-acao/20" : ativo ? "border-linha-forte" : ""}`}
+      className={`caixa flex flex-col folga-p ${temPin ? "cursor-pointer" : ""} ${selecionado ? "border-acao ring-2 ring-acao/20" : ativo ? "border-linha-forte" : ""}`}
     >
       <div className="flex items-start justify-between gap-2.5">
         <IconeNegocio categoria={lugar.categoria} nome={lugar.nome} />

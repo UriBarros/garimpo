@@ -161,17 +161,17 @@ export default async function Hoje() {
       <Faixa itens={numeros} />
 
       {feed.length > 0 && (
-        <section>
+        <section className="mt-8">
           <h2 className="mb-4 text-center text-[28px] font-medium tracking-[-0.035em]">{tr("Acontecendo")}</h2>
           <ol className="caixa divide-y divide-linha">
             {feed.map((e) => (
               <li key={e.id}>
-                <Link href={`/negocios/${e.negocio.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-rebaixo/50">
+                <Link href={`/negocios/${e.negocio.id}`} className="flex items-center gap-4 folga-x py-3.5 hover:bg-rebaixo/50">
                   <Avatar nome={e.negocio.nome} tamanho={36} />
                   <span className="min-w-0 flex-1 truncate text-[15px]">
                     <b className="font-semibold">{e.negocio.nome}</b> <span className="text-tinta-2">{e.texto}</span>
                   </span>
-                  <span className="shrink-0 text-right text-[14px] text-tinta-2">
+                  <span className="max-w-[45%] shrink-0 truncate text-right text-[14px] text-tinta-2">
                     {e.agenteNome ?? AGENTES[e.agente] ?? e.agente} · {quando(e.criadoEm)}
                   </span>
                 </Link>

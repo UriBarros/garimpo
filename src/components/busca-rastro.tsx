@@ -30,7 +30,7 @@ function Carregando() {
   if (!pending) return null;
   return (
     <div className="entra mt-8" aria-live="polite">
-      <div className="caixa hachura flex items-center gap-5 p-5">
+      <div className="caixa hachura flex items-center gap-5 folga">
         <Mascote tamanho={72} estado="working" vivo />
         <div>
           <p className="display text-[18px]">{tr("Garimpando. Pode levar até 3 min.")}</p>

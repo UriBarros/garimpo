@@ -20,5 +20,5 @@
 .gz-madeira { fill: var(--madeira); } .gz-bandeira { fill: light-dark(#d4551a, #ff8a4a); } .gz-corda { fill: none; stroke: var(--madeira); stroke-width: 1.5; opacity: .7; } .gz-trilho { fill: none; stroke: light-dark(#5a4634, #7a7390); stroke-width: 3; } .gz-trilho.is-dormente { stroke-width: 5; stroke-dasharray: 7 9; opacity: .7; }
 .gz-boca { fill: light-dark(#2a1c12, #07060f); } .gz-luz { fill: #ffb347; opacity: .16; } .gz-lampada { fill: #ffd766; }
 /* A página termina no terreno: sobra chão para ele aparecer inteiro. */
-.painel main { padding-bottom: calc(max(300px, 19vw) + 30px); }
+.painel main { overflow-x: clip; padding-bottom: calc(max(300px, 19vw) + 30px); }
 @media (max-width: 640px) { .gz-chao { height: 230px; } .painel main { padding-bottom: 250px; } }

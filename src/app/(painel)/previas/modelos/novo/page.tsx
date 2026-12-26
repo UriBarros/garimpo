@@ -12,7 +12,7 @@ export default async function NovoModelo() {
   return (
     <>
       <Cabecalho titulo={tr("Importar modelo")} voltar={{ href: "/previas/modelos", texto: tr("Modelos") }} />
-      <Form acao={criarModelo} className="caixa mx-auto max-w-[760px] p-5">
+      <Form acao={criarModelo} className="caixa mx-auto max-w-[760px] folga">
         <div className="flex flex-col gap-5">
           <Campo rotulo={tr("Nome do modelo")}>
             <input name="nome" className="campo" placeholder={tr("Ex.: Clínica, tons claros")} required />

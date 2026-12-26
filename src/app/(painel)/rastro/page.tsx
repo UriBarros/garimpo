@@ -31,7 +31,7 @@ export default async function Rastro({ searchParams }: { searchParams: Promise<{
         }
       />
       <BuscaRastro key={produto?.id} ramos={ramosDe(produto)} semSiteInicial={!!produto?.semSite} termoInicial={termo?.slice(0, 80) ?? ""} cidadeInicial={buscas.find((b) => b.modo !== "raio")?.cidade ?? ""} />
-      <div className="mb-12 mt-7">
+      <div className="mb-8 mt-5">
         <FileiraFontes ligadas={fontes.map((f) => f.id)} />
       </div>
       <PainelOportunidades key={busca ?? "todas"} pistas={pistas} buscas={buscas} total={total} cortado={cortado} pesoSite={pesoDoSite(oferta.tipo)} buscaInicial={busca} semSiteInicial={semSite === "1"} />

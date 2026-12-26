@@ -19,7 +19,7 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
   return (
     <>
       <Cabecalho titulo={s.nome} voltar={{ href: "/skills", texto: tr("Skills") }} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Caixa>
           <Form acao={salvarSkillPainel.bind(null, s.slug)} className="flex flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -38,7 +38,7 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
             </div>
           </Form>
         </Caixa>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <Caixa titulo={tr("Para o agente")}>
             <p className="break-all font-mono text-[14px]">{tr("GET /api/v1/skills/{0}", s.slug)}</p>
           </Caixa>

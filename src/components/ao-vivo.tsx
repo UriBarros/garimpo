@@ -121,7 +121,7 @@ export function PedidoEncaminhar({ id, quem, textos, destinos, decidir }: { id: 
     else setErro(r?.mensagem ?? tr("Não deu."));
   });
   return (
-    <div className="caixa mb-4 flex flex-wrap items-center gap-3 px-5 py-4">
+    <div className="caixa mb-4 flex flex-wrap items-center gap-3 folga-x py-4">
       <div className="min-w-0 flex-1 basis-[260px]">
         <p className="text-[15px] font-semibold">{tr("{0} quer encaminhar {1} para {2}", quem, textos.length === 1 ? tr("uma mensagem") : `${textos.length} mensagens`, destinos.join(", "))}</p>
         <p className="line-clamp-2 text-[14px] text-tinta-2">{textos.map((t) => rotuloMidia(t)?.nome ?? t).join(" · ")}</p>

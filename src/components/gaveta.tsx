@@ -113,7 +113,7 @@ export function Expansivel({
   const id = useId();
   return (
     <section className={`caixa overflow-hidden ${aberto ? "" : "caixa-viva"}`}>
-      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={id} className="flex w-full items-center gap-3.5 px-5 py-4 text-left">
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={id} className="flex w-full items-center gap-3.5 folga-x py-4 text-left">
         {icone && (
           <span className="icone-chip icone-chip-sm">
             <Icone nome={icone} className="h-[17px] w-[17px]" />
@@ -129,7 +129,7 @@ export function Expansivel({
       </button>
       <div id={id} className="expande grid" style={{ gridTemplateRows: aberto ? "1fr" : "0fr" }}>
         <div className="min-h-0 overflow-hidden">
-          <div className="border-t border-linha px-5 pb-5 pt-4" inert={!aberto}>
+          <div className="border-t border-linha folga-x pb-5 pt-4" inert={!aberto}>
             <Fechavel.Provider value={() => setAberto(false)}>{children}</Fechavel.Provider>
           </div>
         </div>

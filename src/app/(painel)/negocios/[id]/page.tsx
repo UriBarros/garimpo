@@ -72,7 +72,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
 
       {/* topo */}
       <section className="caixa mb-6 overflow-hidden">
-        <div className="flex flex-wrap items-start gap-5 p-6">
+        <div className="flex flex-wrap items-start gap-5 folga">
           <Avatar nome={n.nome} tamanho={68} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -194,17 +194,17 @@ export default async function Negocio({ params, searchParams }: { params: Promis
         </ol>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-5">
           {/* conversa resumida */}
           <section className="caixa overflow-hidden">
-            <header className="flex items-center justify-between gap-3 border-b border-linha px-5 py-3.5">
+            <header className="flex items-center justify-between gap-3 border-b border-linha folga-x py-3.5">
               <h2 className="text-[20px]">{tr("Conversa")}</h2>
               <Link href={`/conversas?n=${n.id}`} className="link text-[14px] font-semibold">
                 {mensagens.length ? tr("Abrir ({0})", mensagens.length) : tr("Começar")}
               </Link>
             </header>
-            <div className="flex flex-col gap-1.5 bg-rebaixo/40 px-5 py-4">
+            <div className="flex flex-col gap-1.5 bg-rebaixo/40 folga-x py-4">
               {ultimas.length ? (
                 ultimas.map((m) => (
                   <p key={m.id} className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-[14px] ${m.tipo === "MENSAGEM_ENVIADA" ? "self-end rounded-br-md bg-acao text-acao-texto" : "self-start rounded-bl-md border border-linha bg-superficie"}`}>
@@ -281,14 +281,14 @@ export default async function Negocio({ params, searchParams }: { params: Promis
                 })}
               </ul>
             ) : (
-              <p className="caixa px-5 py-6 text-[14px] text-tinta-2">{tr("Nenhuma página ainda.")}</p>
+              <p className="caixa folga-x py-6 text-[14px] text-tinta-2">{tr("Nenhuma página ainda.")}</p>
             )}
           </section>
 
           {/* linha do tempo */}
           <section>
             <h2 className="mb-3 text-[20px]">{tr("Linha do tempo")}</h2>
-            <div className="caixa p-5">
+            <div className="caixa folga">
               <Form acao={anotar.bind(null, n.id)} limparAoSalvar className="mb-5 flex gap-2">
                 <input name="texto" className="campo" placeholder={tr("Anotar algo sobre este negócio")} />
                 <Enviar className="btn btn-linha">{tr("Anotar")}</Enviar>
@@ -308,8 +308,8 @@ export default async function Negocio({ params, searchParams }: { params: Promis
           </section>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <section className="caixa p-5">
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="caixa folga">
             <h2 className="mb-4 text-[20px]">{tr("Contato")}</h2>
             <ul className="flex flex-col gap-3.5 text-[14px]">
               <li className="flex items-start gap-3">
@@ -354,10 +354,10 @@ export default async function Negocio({ params, searchParams }: { params: Promis
 
           {n.cobrancas.length > 0 && (
             <section className="caixa overflow-hidden">
-              <h2 className="border-b border-linha px-5 py-3.5 text-[20px]">{tr("Cobranças")}</h2>
+              <h2 className="border-b border-linha folga-x py-3.5 text-[20px]">{tr("Cobranças")}</h2>
               <ul className="divide-y divide-linha">
                 {n.cobrancas.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 px-5 py-3 text-[14px]">
+                  <li key={c.id} className="flex items-center gap-3 folga-x py-3 text-[14px]">
                     <span className="min-w-0 flex-1 truncate">{c.titulo}</span>
                     <span className="num">{dinheiro(c.valor, c.moeda)}</span>
                     <span className={`selo ${c.status === "PAGA" ? "selo-ok" : c.status === "CANCELADA" || c.status === "DEVOLVIDA" ? "selo-erro" : "selo-alerta"}`}>{c.status.toLowerCase()}</span>

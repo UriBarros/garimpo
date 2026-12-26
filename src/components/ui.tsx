@@ -37,11 +37,11 @@ export function Abas({ itens, atual, rotulo }: { itens: readonly Aba[]; atual: s
   );
 }
 
-export function Caixa({ titulo, children, corpo = "p-4 sm:p-5" }: { titulo?: ReactNode; children: ReactNode; corpo?: string }) {
+export function Caixa({ titulo, children, corpo = "folga" }: { titulo?: ReactNode; children: ReactNode; corpo?: string }) {
   return (
     <section className="caixa">
       {titulo && (
-        <header className="border-b border-linha px-4 py-3.5 sm:px-5">
+        <header className="border-b border-linha folga-x py-3.5">
           <h2 className="text-[18px]">{titulo}</h2>
         </header>
       )}

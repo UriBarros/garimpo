@@ -110,16 +110,16 @@ export function AtualizacoesAoVivo({ inicial }: { inicial: Dados }) {
   return (
     <>
       <Cabecalho titulo={nova ? tr("Saiu o Garimpo {0}", nova.versao) : tr("Garimpo {0}", NOVIDADE_ATUAL)} />
-      <div className="space-y-6">
+      <div className="space-y-5">
       {nova ? (
-        <section className="caixa hachura h-ouro p-6 sm:p-8">
+        <section className="caixa hachura h-ouro folga">
           <h2 className="text-[24px]">{nova.titulo}</h2>
           <Itens itens={nova.itens} />
           <Comando />
         </section>
       ) : (
         !!atualizacao?.novos && (
-          <section className="caixa hachura h-ouro p-6 sm:p-8">
+          <section className="caixa hachura h-ouro folga">
             <h2 className="text-[24px]">
               {tr("{0} {1} no GitHub", atualizacao.novos, atualizacao.novos === 1 ? tr("ajuste novo") : tr("ajustes novos"))}
             </h2>
@@ -131,7 +131,7 @@ export function AtualizacoesAoVivo({ inicial }: { inicial: Dados }) {
 
       {/* O que mudou */}
       <section id="novidades" className="scroll-mt-6 space-y-3">
-        <article className="caixa p-6 sm:p-8">
+        <article className="caixa folga">
           <p className="text-[14px] text-tinta-2">
             {tr("Versão {0} · {1}", NOVIDADES[0].versao, dataDe(NOVIDADES[0].data))}
           </p>
@@ -197,7 +197,7 @@ export function AtualizacoesAoVivo({ inicial }: { inicial: Dados }) {
 
       {/* Quem chegou por último */}
       {dados && dados.recentes.length > 0 && (
-        <section className="caixa p-5 sm:p-6">
+        <section className="caixa folga">
           <h2 className="text-[16px]">{tr("Quem chegou por último")}</h2>
           <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {dados.recentes.map((p, i) => (

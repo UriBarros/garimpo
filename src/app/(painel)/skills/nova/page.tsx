@@ -25,7 +25,7 @@ export default async function NovaSkill() {
   return (
     <>
       <Cabecalho titulo={tr("Nova skill")} voltar={{ href: "/skills", texto: tr("Skills") }} />
-      <Form acao={salvarSkillPainel.bind(null, null)} className="caixa flex flex-col gap-3 p-5">
+      <Form acao={salvarSkillPainel.bind(null, null)} className="caixa flex flex-col gap-3 folga">
         <Campo rotulo={tr("Nome (vira o endereço)")} dica={tr("Ex.: abordagem-clinicas")}>
           <input name="slug" className="campo font-mono" required />
         </Campo>

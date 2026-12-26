@@ -28,7 +28,7 @@ export function Integracao({ grupoId, resumo, escolhido, hrefDe, proximo, webhoo
   const ligado = todasJuntas ? !!salvo : resumo.ativo === atual.id;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {g.multiplo && (
         <div role="tablist" aria-label={g.pergunta} className="escalonado grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {g.provedores.map((p) => {
@@ -41,7 +41,7 @@ export function Integracao({ grupoId, resumo, escolhido, hrefDe, proximo, webhoo
                 role="tab"
                 aria-selected={sel}
                 scroll={false}
-                className={`caixa caixa-viva hachura relative flex flex-col gap-3 p-4 ${sel ? "border-acao shadow-[0_0_0_1px_var(--acao),var(--sombra-alta)]" : ""}`}
+                className={`caixa caixa-viva hachura relative flex flex-col gap-3 folga-p ${sel ? "border-acao shadow-[0_0_0_1px_var(--acao),var(--sombra-alta)]" : ""}`}
               >
                 <span className="flex items-center justify-between">
                   <SiglaProvedor id={p.id} tamanho={36} />
@@ -60,7 +60,7 @@ export function Integracao({ grupoId, resumo, escolhido, hrefDe, proximo, webhoo
         </div>
       )}
 
-      <section className="caixa p-5 sm:p-6">
+      <section className="caixa folga">
         <div className="flex flex-wrap items-start gap-4">
           <SiglaProvedor id={atual.id} tamanho={48} />
           <div className="min-w-0 flex-1">

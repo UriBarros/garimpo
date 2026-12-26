@@ -32,7 +32,7 @@ export function ClonarVoz({ temElevenlabs }: { temElevenlabs: boolean }) {
   const total = amostras.reduce((n, a) => n + (a.segundos ?? 0), 0);
 
   return (
-    <section className="caixa p-5 sm:p-6">
+    <section className="caixa folga">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-[20px]">{tr("Clonar a minha voz")}</h3>

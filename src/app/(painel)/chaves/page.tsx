@@ -34,13 +34,13 @@ export default async function Chaves() {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section>
           <h2 className="mb-4 text-[19px]">{tr("Chaves")}</h2>
           {chaves.length ? (
             <ul className="escalonado flex flex-col gap-3">
               {chaves.map((c) => (
-                <li key={c.id} className={`caixa hachura flex items-center gap-4 p-4 ${c.ativa ? "" : "bg-[var(--vidro-2)]"}`}>
+                <li key={c.id} className={`caixa hachura flex items-center gap-4 folga-p ${c.ativa ? "" : "bg-[var(--vidro-2)]"}`}>
                   <span className="icone-chip">
                     <Icone nome="robo" className="h-5 w-5" />
                   </span>
@@ -82,7 +82,7 @@ export default async function Chaves() {
           </ul>
         </section>
 
-        <section className="flex flex-col gap-6">
+        <section className="flex flex-col gap-5">
           <div className="overflow-hidden rounded-[16px] bg-[#0f1411] text-[#dfe7e1] shadow-[var(--sombra-alta)]">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
               <span className="flex gap-1.5" aria-hidden>

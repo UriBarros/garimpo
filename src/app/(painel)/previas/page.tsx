@@ -128,7 +128,7 @@ export default async function Paginas({ searchParams }: { searchParams: Promise<
 
           {/* Detalhe */}
           <div className="min-w-0 space-y-5">
-            <section className="caixa p-5 sm:p-6">
+            <section className="caixa folga">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h2 className="truncate text-[24px]">{sel.negocio.nome}</h2>
@@ -160,7 +160,7 @@ export default async function Paginas({ searchParams }: { searchParams: Promise<
               </dl>
             </section>
 
-            <section className="caixa p-5 sm:p-6">
+            <section className="caixa folga">
               <h3 className="mb-4 flex items-center gap-2 text-[19px]">
                 <MousePointerClick className="h-4 w-4 text-tinta-3" />{" "}{tr("Mapa de calor")}
               </h3>
@@ -172,7 +172,7 @@ export default async function Paginas({ searchParams }: { searchParams: Promise<
             </section>
 
             <div className="grid gap-5 lg:grid-cols-2">
-              <section className="caixa p-5 sm:p-6">
+              <section className="caixa folga">
                 <h3 className="text-[19px]">{tr("Onde clicaram")}</h3>
                 {topo.length ? (
                   <ul className="mt-4 space-y-2.5">
@@ -199,7 +199,7 @@ export default async function Paginas({ searchParams }: { searchParams: Promise<
                 )}
               </section>
 
-              <section className="caixa p-5 sm:p-6">
+              <section className="caixa folga">
                 <h3 className="text-[19px]">{tr("Visitas")}</h3>
                 {listaVisitas.length ? (
                   <ol className="mt-4 divide-y divide-linha">

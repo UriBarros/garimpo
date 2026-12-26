@@ -77,7 +77,7 @@ export function RankingAoVivo({ inicial, pagina }: { inicial: Ranking | null; pa
   }, [pagina]);
 
   return (
-    <div className="mx-auto max-w-[1040px]">
+    <div>
       <Cabecalho
         titulo={tr("Quem achou ouro essa semana")}
         acoes={
